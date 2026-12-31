@@ -1,6 +1,11 @@
 # CGL ![Stars](https://img.shields.io/github/stars/realTristan/CGL?color=brightgreen) ![Watchers](https://img.shields.io/github/watchers/realTristan/CGL?label=Watchers)
 
-![image](https://github.com/realTristan/CGL/assets/75189508/f932e185-caa2-4ff6-bdfd-a1d29ff334d6)
+![breakout: a small game that is made with CGL](.github/breakout.webp)
+
+<p>
+  <img src=".github/circle.webp" width="400" alt="The circle demo">
+  <img src=".github/rect.webp" width="400" alt="The rect demo">
+</p>
 
 ### Lines of Code
 `1920`
@@ -18,14 +23,14 @@ cmake --build out --config Release --target run
 If GLFW 3.3 or newer isn't installed, then CMake downloads and builds GLFW 3.4.
 
 - **Windows**: Visual Studio 2022 or MinGW. For MinGW, add `-G "MinGW Makefiles"` to the first command.
-- **macOS**: `xcode-select --install`
+- **macOS**: `xcode-select --install`, then `brew install cmake`
 - **Linux**: `sudo apt install g++ cmake libgl-dev libglfw3-dev`. Without `libglfw3-dev`, GLFW needs `xorg-dev` to build.
 
 To run another demo, use `./out/cgl-demo circle`. They are `context` (default), `circle`, `rect`, `positioned-line`, `angled-line` and `breakout`.
 
 `breakout` is a small game that uses everything together. Move with the mouse or the arrow keys, and launch the ball with space or a click.
 
-`make` builds and runs it without CMake (`make DEMO=circle` for another demo). On Windows it uses the GLFW 3.3.8 files in this repository.
+`make` builds and runs it without CMake (`make DEMO=circle` for another demo). On Windows it uses the GLFW 3.3.8 files in this repository, and on macOS it needs `brew install glfw pkg-config`.
 
 # Tests
 `make test`, or with CMake:
