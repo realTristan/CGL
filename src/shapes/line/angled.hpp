@@ -14,6 +14,8 @@
 class AngledLine : public Line
 {
 private:
+    static constexpr double HALF_TURN = 180; // Degrees
+
     GLfloat angle; // In radians
     GLfloat length = 1;
 
@@ -29,9 +31,8 @@ public:
     AngledLine(Vec3D<GLfloat> start_position, GLfloat length, GLfloat angle, GLfloat width = 1)
         : Line(start_position, width)
     {
-        this->angle = angle * (M_PI / 180);
         this->length = length;
-        this->set_end_position(this->calculate_end_position());
+        this->set_angle(angle);
     }
 
     /**
@@ -55,7 +56,7 @@ public:
      */
     GLfloat get_angle()
     {
-        return this->angle * (180 / M_PI);
+        return this->angle * (HALF_TURN / M_PI);
     }
 
     /**
@@ -65,7 +66,7 @@ public:
      */
     void set_angle(GLfloat angle)
     {
-        this->angle = angle * (M_PI / 180);
+        this->angle = angle * (M_PI / HALF_TURN);
         this->set_end_position(this->calculate_end_position());
     }
 

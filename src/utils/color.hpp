@@ -2,6 +2,7 @@
 #define UTILS_COLOR_HPP
 
 #include <cstdlib>
+#include <iterator>
 
 #define RED Color(255, 0, 0)
 #define GREEN Color(0, 255, 0)
@@ -46,15 +47,27 @@ public:
     // Generate a random rgb color
     static Color random_rgb()
     {
-        return Color(rand() % 256, rand() % 256, rand() % 256);
+        int r = random_channel();
+        int g = random_channel();
+        int b = random_channel();
+
+        return Color(r, g, b);
     }
 
     // Generate a random color from the constant colors
     static Color random_color()
     {
-        Color colors[10] = {RED, GREEN, BLUE, YELLOW, CYAN, MAGENTA, WHITE, ORANGE, PURPLE, PINK};
+        const Color colors[] = {RED, GREEN, BLUE, YELLOW, CYAN, MAGENTA, WHITE, ORANGE, PURPLE, PINK};
 
-        return colors[rand() % 10];
+        return colors[rand() % std::size(colors)];
+    }
+
+private:
+    static constexpr int CHANNEL_VALUES = 256; // 0 to 255
+
+    static int random_channel()
+    {
+        return rand() % CHANNEL_VALUES;
     }
 };
 

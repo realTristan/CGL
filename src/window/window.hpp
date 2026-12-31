@@ -25,6 +25,11 @@ typedef struct WindowSettings
 class Window
 {
 private:
+    static constexpr float MAX_COLOR = 255.0f;
+
+    // Don't sleep for less than a millisecond, since sleeping isn't that precise
+    static constexpr double MIN_SLEEP_TIME = 0.001;
+
     GLFWwindow *window = nullptr;
 
     // The time that each frame should take, or 0 if there is no limit
@@ -41,7 +46,8 @@ private:
     void update_projection()
     {
         // The framebuffer has more pixels than the window on high DPI screens
-        int framebuffer_width, framebuffer_height;
+        int framebuffer_width = 0;
+        int framebuffer_height = 0;
         glfwGetFramebufferSize(this->window, &framebuffer_width, &framebuffer_height);
 
         // A minimized window doesn't have a size
@@ -52,9 +58,11 @@ private:
 
         glfwGetWindowSize(this->window, &this->width, &this->height);
         glViewport(0, 0, framebuffer_width, framebuffer_height);
+
         glMatrixMode(GL_PROJECTION);
         glLoadIdentity();
         glOrtho(0, this->width, 0, this->height, 0, 1);
+
         glMatrixMode(GL_MODELVIEW);
         glLoadIdentity();
     }
@@ -69,17 +77,77 @@ private:
             return;
         }
 
-        // Don't bother with less than a millisecond, since sleeping isn't that precise
         double now = glfwGetTime();
         double remaining = this->next_frame - now;
 
-        if (remaining > 0.001)
+        if (remaining > MIN_SLEEP_TIME)
         {
             std::this_thread::sleep_for(std::chrono::duration<double>(remaining));
         }
 
         // Start over after a slow frame, instead of rushing to catch up
         this->next_frame = std::max(this->next_frame, now) + this->frame_time;
+    }
+
+    /**
+     * @brief Gets how many screen refreshes each frame should last for.
+     *
+     * @param framerate The maximum frames per second
+     */
+    static int get_swap_interval(int framerate)
+    {
+        GLFWmonitor *monitor = glfwGetPrimaryMonitor();
+        const GLFWvidmode *mode = monitor ? glfwGetVideoMode(monitor) : nullptr;
+
+        return mode ? std::max(mode->refreshRate / framerate, 1) : 1;
+    }
+
+    /**
+     * @brief Terminates GLFW after the last window. It closes every window, so it can't
+     * happen before that.
+     */
+    static void terminate_if_unused()
+    {
+        if (open_windows == 0)
+        {
+            glfwTerminate();
+        }
+    }
+
+    /**
+     * @brief Creates the GLFW window, and makes it current.
+     *
+     * @return true if successful, false otherwise.
+     */
+    bool create_window()
+    {
+        this->window = glfwCreateWindow(this->width, this->height, this->title, NULL, NULL);
+
+        if (!this->window)
+        {
+            return false;
+        }
+
+        open_windows++;
+        glfwMakeContextCurrent(this->window);
+
+        return true;
+    }
+
+    /**
+     * @brief Keeps the projection correct when the window is resized.
+     */
+    void listen_for_resizes()
+    {
+        glfwSetWindowUserPointer(this->window, this);
+        glfwSetFramebufferSizeCallback(this->window, Window::on_resize);
+    }
+
+    static void on_resize(GLFWwindow *glfw_window, int, int)
+    {
+        Window *window = static_cast<Window *>(glfwGetWindowUserPointer(glfw_window));
+        glfwMakeContextCurrent(glfw_window);
+        window->update_projection();
     }
 
 public:
@@ -94,11 +162,8 @@ public:
         this->title = title;
     }
 
-    Window(WindowSettings settings)
+    Window(WindowSettings settings) : Window(settings.width, settings.height, settings.title)
     {
-        this->width = settings.width;
-        this->height = settings.height;
-        this->title = settings.title;
     }
 
     /**
@@ -113,14 +178,8 @@ public:
 
         glfwDestroyWindow(this->window);
         this->window = nullptr;
-
-        // Terminating GLFW closes every window, so wait until this was the last one
         open_windows--;
-
-        if (open_windows == 0)
-        {
-            glfwTerminate();
-        }
+        Window::terminate_if_unused();
     }
 
     /**
@@ -135,35 +194,16 @@ public:
             return 0;
         }
 
-        // Create a new window
-        this->window = glfwCreateWindow(this->width, this->height, this->title, NULL, NULL);
-
-        if (!this->window)
+        if (!this->create_window())
         {
-            if (open_windows == 0)
-            {
-                glfwTerminate();
-            }
+            Window::terminate_if_unused();
 
             return 0;
         }
 
-        open_windows++;
-
-        // Make the window's context current
-        glfwMakeContextCurrent(this->window);
         this->update_projection();
+        this->listen_for_resizes();
 
-        // Keep the projection correct when the window is resized
-        glfwSetWindowUserPointer(this->window, this);
-        glfwSetFramebufferSizeCallback(this->window,
-                                       [](GLFWwindow *glfw_window, int, int)
-        {
-            glfwMakeContextCurrent(glfw_window);
-            static_cast<Window *>(glfwGetWindowUserPointer(glfw_window))->update_projection();
-        });
-
-        // Print opengl version
         std::cout << "Running OpenGL " << glGetString(GL_VERSION) << std::endl;
 
         return 1;
@@ -179,22 +219,15 @@ public:
      */
     static void open_context(WindowSettings settings, void (*func)(Window *window))
     {
-        // initialize a new window
-        Window *window = new Window(settings);
+        Window window(settings);
 
-        if (!window->init())
+        if (!window.init())
         {
-            delete window;
-
             return;
         }
 
-        // run the provided function
-        func(window);
-
-        // close the window
-        window->close();
-        delete window;
+        func(&window);
+        window.close();
     }
 
     /**
@@ -222,7 +255,7 @@ public:
      */
     void clear(Color color)
     {
-        glClearColor(color.r / 255.0f, color.g / 255.0f, color.b / 255.0f, color.a / 255.0f);
+        glClearColor(color.r / MAX_COLOR, color.g / MAX_COLOR, color.b / MAX_COLOR, color.a / MAX_COLOR);
         this->clear();
     }
 
@@ -251,11 +284,8 @@ public:
             return;
         }
 
-        // The swap interval is the amount of screen refreshes that each frame lasts for. It
-        // can't be exact on every screen, so limit_framerate waits for the rest of the time
-        GLFWmonitor *monitor = glfwGetPrimaryMonitor();
-        const GLFWvidmode *mode = monitor ? glfwGetVideoMode(monitor) : nullptr;
-        glfwSwapInterval(mode ? std::max(mode->refreshRate / framerate, 1) : 1);
+        // This can't be exact on every screen, so limit_framerate waits for the rest of the time
+        glfwSwapInterval(Window::get_swap_interval(framerate));
         this->frame_time = 1.0 / framerate;
         this->next_frame = glfwGetTime() + this->frame_time;
     }
@@ -324,7 +354,7 @@ public:
      */
     void set_position_x(int x)
     {
-        int y;
+        int y = 0;
         glfwGetWindowPos(this->window, NULL, &y);
         glfwSetWindowPos(this->window, x, y);
     }
@@ -336,7 +366,7 @@ public:
      */
     void set_position_y(int y)
     {
-        int x;
+        int x = 0;
         glfwGetWindowPos(this->window, &x, NULL);
         glfwSetWindowPos(this->window, x, y);
     }
@@ -388,7 +418,8 @@ public:
      */
     Vec2D<int> *get_position()
     {
-        int x, y;
+        int x = 0;
+        int y = 0;
         glfwGetWindowPos(this->window, &x, &y);
 
         return new Vec2D<int>(x, y);
@@ -401,7 +432,8 @@ public:
      */
     Vec2D<double> *get_mouse_position()
     {
-        double x, y;
+        double x = 0.0;
+        double y = 0.0;
         glfwGetCursorPos(this->window, &x, &y);
 
         return new Vec2D<double>(x, y);

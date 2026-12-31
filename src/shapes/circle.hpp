@@ -3,6 +3,7 @@
 
 #include <GLFW/glfw3.h>
 
+#include <shapes/common/drawing.hpp>
 #include <shapes/common/vertices3d.hpp>
 
 #include <utils/vector3d.hpp>
@@ -19,6 +20,11 @@
 class Circle
 {
 private:
+    static constexpr GLint MIN_SIDES = 3;
+
+    // The center, and the first side again so that the circle is closed
+    static constexpr GLint EXTRA_VERTICES = 2;
+
     GLint sides;
     GLint num_of_vertices;
     Vertices3D vertices;
@@ -29,6 +35,34 @@ private:
     Color fill_color = WHITE;
     Color outline_color = WHITE;
     GLfloat outline_width = 0;
+
+    /**
+     * @brief Gets one of the vertices that are on the outside of the circle.
+     *
+     * @param side The side that it belongs to
+     */
+    Vertex3D get_side_vertex(int side)
+    {
+        double angle = side * 2 * M_PI / this->sides;
+        GLfloat x = this->position.x + this->radius * cos(angle);
+        GLfloat y = this->position.y + this->radius * sin(angle);
+
+        return Vertex3D(x, y, this->position.z);
+    }
+
+    void draw_fill()
+    {
+        Drawing::set_color(this->fill_color);
+        glDrawArrays(GL_TRIANGLE_FAN, 0, this->num_of_vertices);
+    }
+
+    void draw_outline()
+    {
+        // Skip the first vertex, so that it doesn't go through the center
+        Drawing::set_color(this->outline_color);
+        glLineWidth(this->outline_width);
+        glDrawArrays(GL_LINE_LOOP, 1, this->sides);
+    }
 
 public:
     /**
@@ -42,9 +76,7 @@ public:
     {
         this->position = position;
         this->radius = radius;
-        this->sides = std::max(sides, 3);
-        this->num_of_vertices = this->sides + 2;
-        this->update_vertices();
+        this->set_sides(sides);
     }
 
     /**
@@ -165,8 +197,8 @@ public:
      */
     void set_sides(GLint sides)
     {
-        this->sides = std::max(sides, 3);
-        this->num_of_vertices = this->sides + 2;
+        this->sides = std::max(sides, MIN_SIDES);
+        this->num_of_vertices = this->sides + EXTRA_VERTICES;
         this->update_vertices();
     }
 
@@ -197,16 +229,12 @@ public:
      */
     void update_vertices()
     {
-        // The first vertex is the center, and the last one is the same as the second one
-        // so that the circle is closed
+        // The first vertex is the center
         this->vertices = Vertices3D(this->num_of_vertices, this->position);
 
         for (int i = 1; i < this->num_of_vertices; i++)
         {
-            Vertex3D vertex = Vertex3D(this->position.x + (this->radius * cos(i * 2 * M_PI / this->sides)),
-                                       this->position.y + (this->radius * sin(i * 2 * M_PI / this->sides)),
-                                       this->position.z);
-            this->vertices.set(i, vertex);
+            this->vertices.set(i, this->get_side_vertex(i));
         }
     }
 
@@ -215,22 +243,15 @@ public:
      */
     void draw()
     {
-        glEnableClientState(GL_VERTEX_ARRAY);
-        glVertexPointer(3, GL_FLOAT, 0, this->get_vertices());
+        Drawing::begin_vertices(this->get_vertices());
+        this->draw_fill();
 
-        // Draw the circle fill
-        glColor3ub(this->fill_color.r, this->fill_color.g, this->fill_color.b);
-        glDrawArrays(GL_TRIANGLE_FAN, 0, this->num_of_vertices);
-
-        // Draw the circle outline on top, without going through the center
         if (this->outline_width > 0)
         {
-            glColor3ub(this->outline_color.r, this->outline_color.g, this->outline_color.b);
-            glLineWidth(this->outline_width);
-            glDrawArrays(GL_LINE_LOOP, 1, this->sides);
+            this->draw_outline();
         }
 
-        glDisableClientState(GL_VERTEX_ARRAY);
+        Drawing::end_vertices();
     }
 };
 

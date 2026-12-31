@@ -3,6 +3,8 @@
 
 #include <GLFW/glfw3.h>
 
+#include <shapes/common/drawing.hpp>
+
 #include <utils/vector3d.hpp>
 
 #include <vector>
@@ -92,13 +94,14 @@ public:
     GLfloat *as_glfloat_arr()
     {
         // The caller has to delete[] this
-        GLfloat *vertices = new GLfloat[this->points.size() * 3];
+        GLfloat *vertices = new GLfloat[this->points.size() * Drawing::NUMBERS_PER_VERTEX];
+        size_t i = 0;
 
-        for (size_t i = 0; i < this->points.size(); i++)
+        for (const Vertex3D &point : this->points)
         {
-            vertices[i * 3] = this->points[i].x;
-            vertices[i * 3 + 1] = this->points[i].y;
-            vertices[i * 3 + 2] = this->points[i].z;
+            vertices[i++] = point.x;
+            vertices[i++] = point.y;
+            vertices[i++] = point.z;
         }
 
         return vertices;
