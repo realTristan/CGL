@@ -4,7 +4,13 @@
 #include <GLFW/glfw3.h>
 #include <utils/color.hpp>
 #include <utils/vector2d.hpp>
+#include <window/input.hpp>
+#include <window/keys.hpp>
+#include <algorithm>
+#include <chrono>
 #include <iostream>
+#include <string>
+#include <thread>
 
 /**
  * @brief The WindowSettings struct represents the settings for a GLFW window.
@@ -13,7 +19,7 @@ typedef struct WindowSettings
 {
     int width;
     int height;
-    char *title;
+    const char *title;
 } WindowSettings;
 
 /**
@@ -22,25 +28,232 @@ typedef struct WindowSettings
 class Window
 {
 private:
-    GLFWwindow *window;
+    static constexpr float MAX_COLOR = 255.0f;
+
+    // Don't sleep for less than a millisecond, since sleeping isn't that precise
+    static constexpr double MIN_SLEEP_TIME = 0.001;
+
+    GLFWwindow *window = nullptr;
+
+    // The time that each frame should take, or 0 if there is no limit
+    double frame_time = 0.0;
+    double next_frame = 0.0;
+
+    // When the last frame was displayed, and how long it took
+    double last_display = 0.0;
+    double delta_time = 0.0;
+
+    Input input;
+
+    // A copy of the title, since the caller can delete theirs
+    std::string title_copy;
+
+    // GLFW is shared by all of the windows
+    inline static int open_windows = 0;
+
+    /**
+     * @brief Sets the title that get_title returns.
+     */
+    void remember_title(const char *title)
+    {
+        this->title_copy = title;
+        this->title = this->title_copy.c_str();
+    }
+
+    /**
+     * @brief Makes everything draw in this window from now on, in case there are other ones.
+     */
+    void make_current()
+    {
+        if (glfwGetCurrentContext() != this->window)
+        {
+            glfwMakeContextCurrent(this->window);
+        }
+    }
+
+    /**
+     * @brief Makes one unit the size of one pixel, with (0, 0) at the bottom left.
+     * This has to happen again whenever the size changes.
+     */
+    void update_projection()
+    {
+        // The framebuffer has more pixels than the window on high DPI screens
+        int framebuffer_width = 0;
+        int framebuffer_height = 0;
+        glfwGetFramebufferSize(this->window, &framebuffer_width, &framebuffer_height);
+
+        // A minimized window doesn't have a size
+        if (framebuffer_width == 0 || framebuffer_height == 0)
+        {
+            return;
+        }
+
+        glfwGetWindowSize(this->window, &this->width, &this->height);
+        glViewport(0, 0, framebuffer_width, framebuffer_height);
+
+        glMatrixMode(GL_PROJECTION);
+        glLoadIdentity();
+        glOrtho(0, this->width, 0, this->height, 0, 1);
+
+        glMatrixMode(GL_MODELVIEW);
+        glLoadIdentity();
+    }
+
+    /**
+     * @brief Waits until it's time for the next frame. This is called by display.
+     */
+    void limit_framerate()
+    {
+        if (this->frame_time == 0.0)
+        {
+            return;
+        }
+
+        double now = glfwGetTime();
+        double remaining = this->next_frame - now;
+
+        if (remaining > MIN_SLEEP_TIME)
+        {
+            std::this_thread::sleep_for(std::chrono::duration<double>(remaining));
+        }
+
+        // Start over after a slow frame, instead of rushing to catch up
+        this->next_frame = std::max(this->next_frame, now) + this->frame_time;
+    }
+
+    /**
+     * @brief Measures how long the frame took. This is called by display.
+     */
+    void update_delta_time()
+    {
+        double now = glfwGetTime();
+        this->delta_time = now - this->last_display;
+        this->last_display = now;
+    }
+
+    /**
+     * @brief Gets how many screen refreshes each frame should last for.
+     *
+     * @param framerate The maximum frames per second
+     */
+    static int get_swap_interval(int framerate)
+    {
+        GLFWmonitor *monitor = glfwGetPrimaryMonitor();
+        const GLFWvidmode *mode = monitor ? glfwGetVideoMode(monitor) : nullptr;
+
+        return mode ? std::max(mode->refreshRate / framerate, 1) : 1;
+    }
+
+    /**
+     * @brief Terminates GLFW after the last window. It closes every window, so it can't
+     * happen before that.
+     */
+    static void terminate_if_unused()
+    {
+        if (open_windows == 0)
+        {
+            glfwTerminate();
+        }
+    }
+
+    /**
+     * @brief Creates the GLFW window, and makes it current.
+     *
+     * @return true if successful, false otherwise.
+     */
+    bool create_window()
+    {
+        this->window = glfwCreateWindow(this->width, this->height, this->title, NULL, NULL);
+
+        if (!this->window)
+        {
+            return false;
+        }
+
+        open_windows++;
+        glfwMakeContextCurrent(this->window);
+
+        return true;
+    }
+
+    /**
+     * @brief Makes colors with an alpha below 255 see-through.
+     */
+    static void enable_transparency()
+    {
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    }
+
+    /**
+     * @brief Keeps the projection correct when the window is resized, and remembers what
+     * is pressed.
+     */
+    void listen_for_events()
+    {
+        glfwSetWindowUserPointer(this->window, this);
+        glfwSetFramebufferSizeCallback(this->window, Window::on_resize);
+        glfwSetKeyCallback(this->window, Window::on_key);
+        glfwSetMouseButtonCallback(this->window, Window::on_mouse_button);
+        glfwSetScrollCallback(this->window, Window::on_scroll);
+    }
+
+    /**
+     * @brief Gets the window that an event belongs to.
+     */
+    static Window *from_glfw(GLFWwindow *glfw_window)
+    {
+        return static_cast<Window *>(glfwGetWindowUserPointer(glfw_window));
+    }
+
+    static void on_resize(GLFWwindow *glfw_window, int, int)
+    {
+        // Another window might be in the middle of its frame
+        GLFWwindow *previous = glfwGetCurrentContext();
+        Window *window = Window::from_glfw(glfw_window);
+        window->make_current();
+        window->update_projection();
+        glfwMakeContextCurrent(previous);
+    }
+
+    static void on_key(GLFWwindow *glfw_window, int key, int, int action, int)
+    {
+        Window::from_glfw(glfw_window)->input.add_key(key, action);
+    }
+
+    static void on_mouse_button(GLFWwindow *glfw_window, int button, int action, int)
+    {
+        Window::from_glfw(glfw_window)->input.add_key(button, action);
+    }
+
+    static void on_scroll(GLFWwindow *glfw_window, double, double amount)
+    {
+        Window::from_glfw(glfw_window)->input.add_scroll(amount);
+    }
 
 public:
     int width;
     int height;
-    char *title;
+    const char *title;
 
-    Window(int width, int height, char *title)
+    Window(int width, int height, const char *title)
     {
         this->width = width;
         this->height = height;
-        this->title = title;
+        this->remember_title(title);
     }
 
-    Window(WindowSettings settings)
+    Window(WindowSettings settings) : Window(settings.width, settings.height, settings.title)
     {
-        this->width = settings.width;
-        this->height = settings.height;
-        this->title = settings.title;
+    }
+
+    // GLFW keeps a pointer to the window, so it can't be copied
+    Window(const Window &) = delete;
+    Window &operator=(const Window &) = delete;
+
+    ~Window()
+    {
+        this->close();
     }
 
     /**
@@ -48,65 +261,65 @@ public:
      */
     void close()
     {
-        glfwTerminate();
+        if (!this->window)
+        {
+            return;
+        }
+
+        glfwDestroyWindow(this->window);
+        this->window = nullptr;
+        open_windows--;
+        Window::terminate_if_unused();
     }
 
     /**
      * @brief Initializes GLFW and creates a new window with the specified width, height, and title.
      *
-     * @return 1 if successful, -1 otherwise.
+     * @return 1 if successful, 0 otherwise.
      */
     int init()
     {
         if (!glfwInit())
         {
-            return -1;
+            return 0;
         }
 
-        // Create a new window
-        this->window = glfwCreateWindow(this->width, this->height, this->title, NULL, NULL);
-        if (!this->window)
+        if (!this->create_window())
         {
-            this->close();
-            return -1;
+            Window::terminate_if_unused();
+
+            return 0;
         }
 
-        // Make the window's context current
-        glfwMakeContextCurrent(this->window);
-        glViewport(0.0f, 0.0f, this->width, this->height);
-        glMatrixMode(GL_PROJECTION);
-        glLoadIdentity();
-        glOrtho(0, this->width, 0, this->height, 0, 1);
-        glMatrixMode(GL_MODELVIEW);
-        glLoadIdentity();
+        this->update_projection();
+        this->listen_for_events();
+        Window::enable_transparency();
+        this->last_display = glfwGetTime();
 
-        // Print opengl version
         std::cout << "Running OpenGL " << glGetString(GL_VERSION) << std::endl;
+
         return 1;
     }
 
     /**
      * @brief Initializes GLFW and creates a new window with the specified settings.
-     * The window can be accessed by the provided function.
+     * The window can be accessed by the provided function. If the window can't be
+     * created, then the function isn't called.
      *
      * @param settings The window settings.
      * @param func The lambda function to run after the window is initialized.
-     * @return 1 if successful, -1 otherwise.
      */
     static void open_context(WindowSettings settings, void (*func)(Window *window))
     {
-        // initialize a new window
-        Window *window = new Window(settings);
-        if (!window->init())
+        Window window(settings);
+
+        if (!window.init())
         {
             return;
         }
 
-        // run the provided function
-        func(window);
-
-        // close the window
-        window->close();
+        func(&window);
+        window.close();
     }
 
     /**
@@ -116,14 +329,16 @@ public:
      */
     bool is_open()
     {
-        return !glfwWindowShouldClose(this->window);
+        return this->window != nullptr && !glfwWindowShouldClose(this->window);
     }
 
     /**
-     * @brief Clears the color buffer.
+     * @brief Clears the color buffer. Call this at the start of a frame, since everything is
+     * drawn in the window that was cleared last.
      */
     void clear()
     {
+        this->make_current();
         glClear(GL_COLOR_BUFFER_BIT);
     }
 
@@ -134,7 +349,8 @@ public:
      */
     void clear(Color color)
     {
-        glClearColor(color.r, color.g, color.b, color.a);
+        this->make_current();
+        glClearColor(color.r / MAX_COLOR, color.g / MAX_COLOR, color.b / MAX_COLOR, color.a / MAX_COLOR);
         this->clear();
     }
 
@@ -144,17 +360,91 @@ public:
     void display()
     {
         glfwSwapBuffers(this->window);
+        this->limit_framerate();
+        this->update_delta_time();
+
+        // Get the events last, so that the next frame uses the newest ones
+        this->input.start_frame();
         glfwPollEvents();
+    }
+
+    /**
+     * @brief Gets how long the last frame took. Multiply speeds with this, so that they
+     * are the same at any framerate.
+     *
+     * @return The time in seconds
+     */
+    double get_delta_time()
+    {
+        return this->delta_time;
+    }
+
+    /**
+     * @brief Checks if a key or mouse button is held down.
+     *
+     * @param key One of the numbers in Keys
+     */
+    bool is_down(int key)
+    {
+        return Keys::down(this->window, key);
+    }
+
+    /**
+     * @brief Checks if a key or mouse button went down since the last frame. This is only
+     * true once, no matter how long it's held down.
+     *
+     * @param key One of the numbers in Keys
+     */
+    bool was_pressed(int key)
+    {
+        return this->input.was_pressed(key);
+    }
+
+    /**
+     * @brief Gets how far the mouse wheel moved since the last frame.
+     *
+     * @return The distance. Up is positive
+     */
+    double get_scroll()
+    {
+        return this->input.get_scroll();
+    }
+
+    /**
+     * @brief Gets the position of the mouse in the same coordinates that the shapes use.
+     *
+     * @return The position of the mouse, from the bottom left
+     */
+    Vec2D<GLfloat> get_mouse()
+    {
+        double x = 0.0;
+        double y = 0.0;
+        glfwGetCursorPos(this->window, &x, &y);
+
+        return Vec2D<GLfloat>(x, this->height - y);
     }
 
     /**
      * @brief Sets the framerate
      *
-     * @param framerate The framerate
+     * @param framerate The maximum frames per second, or 0 for no limit
      */
     void set_framerate(int framerate)
     {
-        glfwSwapInterval(framerate);
+        this->make_current();
+
+        if (framerate <= 0)
+        {
+            this->frame_time = 0.0;
+            glfwSwapInterval(0);
+
+            return;
+        }
+
+        // This can't be exact on every screen, so limit_framerate waits for the rest of the time
+        glfwSwapInterval(Window::get_swap_interval(framerate));
+        this->frame_time = 1.0 / framerate;
+        this->next_frame = glfwGetTime() + this->frame_time;
     }
 
     /**
@@ -162,9 +452,10 @@ public:
      *
      * @param title The title
      */
-    void set_title(char *title)
+    void set_title(const char *title)
     {
-        glfwSetWindowTitle(this->window, title);
+        this->remember_title(title);
+        glfwSetWindowTitle(this->window, this->title);
     }
 
     /**
@@ -220,7 +511,9 @@ public:
      */
     void set_position_x(int x)
     {
-        glfwSetWindowPos(this->window, x, this->height);
+        int y = 0;
+        glfwGetWindowPos(this->window, NULL, &y);
+        glfwSetWindowPos(this->window, x, y);
     }
 
     /**
@@ -230,7 +523,9 @@ public:
      */
     void set_position_y(int y)
     {
-        glfwSetWindowPos(this->window, this->width, y);
+        int x = 0;
+        glfwGetWindowPos(this->window, &x, NULL);
+        glfwSetWindowPos(this->window, x, y);
     }
 
     /**
@@ -258,35 +553,47 @@ public:
      *
      * @return The title
      */
-    char *get_title()
+    const char *get_title()
     {
         return this->title;
     }
 
     /**
+     * @brief Gets the GLFW window, e.g. to use with Keys.
+     *
+     * @return The GLFW window
+     */
+    GLFWwindow *get_glfw_window()
+    {
+        return this->window;
+    }
+
+    /**
      * @brief Gets the window's position.
      *
-     * @return The position
+     * @return The position. The caller has to delete it
      */
     Vec2D<int> *get_position()
     {
-        int *x = new int;
-        int *y = new int;
-        glfwGetWindowPos(this->window, x, y);
-        return new Vec2D<int>(*x, *y);
+        int x = 0;
+        int y = 0;
+        glfwGetWindowPos(this->window, &x, &y);
+
+        return new Vec2D<int>(x, y);
     }
 
     /**
      * @brief Gets the position of the mouse relative to the window.
      *
-     * @return the position of the mouse
+     * @return the position of the mouse, from the top left. The caller has to delete it
      */
     Vec2D<double> *get_mouse_position()
     {
-        double *x = new double;
-        double *y = new double;
-        glfwGetCursorPos(this->window, x, y);
-        return new Vec2D<double>(*x, *y);
+        double x = 0.0;
+        double y = 0.0;
+        glfwGetCursorPos(this->window, &x, &y);
+
+        return new Vec2D<double>(x, y);
     }
 };
 

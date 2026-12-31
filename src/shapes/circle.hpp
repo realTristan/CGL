@@ -3,31 +3,95 @@
 
 #include <GLFW/glfw3.h>
 
+#include <shapes/common/shape.hpp>
 #include <shapes/common/vertices3d.hpp>
 
+#include <utils/vector2d.hpp>
 #include <utils/vector3d.hpp>
-#include <utils/color.hpp>
 #include <utils/math.h>
 
 #include <math.h>
+#include <algorithm>
 
 /**
- * @brief A class that represents a circle.
- *
+ * @brief A class that represents a circle. Its position is the center.
  */
-class Circle
+class Circle : public Shape
 {
 private:
-    GLint sides;
-    GLint num_of_vertices;
-    GLfloat *vertices;
+    static constexpr GLint MIN_SIDES = 3;
 
-    Vec3D<GLfloat> position;
+    // The center, and the first side again so that the circle is closed
+    static constexpr GLint EXTRA_VERTICES = 2;
+
+    GLint sides;
     GLfloat radius;
 
-    Color fill_color = WHITE;
-    Color outline_color = WHITE;
-    GLfloat outline_width = 0;
+    /**
+     * @brief Gets one of the corners in between the sides.
+     *
+     * @param side The side that it belongs to
+     * @param distance How far it is from the center
+     */
+    Vertex3D get_corner(int side, GLfloat distance)
+    {
+        Vec3D<GLfloat> center = this->get_position();
+        double angle = side * 2 * M_PI / this->sides;
+        GLfloat x = center.x + distance * cos(angle);
+        GLfloat y = center.y + distance * sin(angle);
+
+        return Vertex3D(x, y, center.z);
+    }
+
+    /**
+     * @brief Adds the vertices of the outline. It's a strip that goes back to the first corner,
+     * and every corner has a vertex on the outside and one on the inside.
+     */
+    void add_outline(Vertices3D *vertices)
+    {
+        // The corners are further from the center than the middle of the sides
+        GLfloat half_width = this->get_outline_width() / 2 / cos(M_PI / this->sides);
+        GLfloat outside = this->radius + half_width;
+        GLfloat inside = std::max(this->radius - half_width, 0.0f);
+
+        for (int i = 0; i <= this->sides; i++)
+        {
+            vertices->push_back(this->get_corner(i, outside));
+            vertices->push_back(this->get_corner(i, inside));
+        }
+    }
+
+protected:
+    Vertices3D create_vertices() override
+    {
+        // The first vertex is the center
+        int count = this->get_num_of_vertices();
+        Vertices3D vertices(count, this->get_position());
+
+        for (int i = 1; i < count; i++)
+        {
+            vertices.set(i, this->get_corner(i, this->radius));
+        }
+
+        if (this->get_outline_width() > 0)
+        {
+            this->add_outline(&vertices);
+        }
+
+        return vertices;
+    }
+
+    void draw_fill() override
+    {
+        glDrawArrays(GL_TRIANGLE_FAN, 0, this->get_num_of_vertices());
+    }
+
+    void draw_outline() override
+    {
+        // This isn't made of lines, since OpenGL limits how thick those can be, and draws them
+        // thinner on high DPI screens
+        glDrawArrays(GL_TRIANGLE_STRIP, this->get_num_of_vertices(), (this->sides + 1) * 2);
+    }
 
 public:
     /**
@@ -37,43 +101,23 @@ public:
      * @param radius The radius of the circle.
      * @param sides The number of sides of the circle.
      */
-    Circle(Vec3D<GLfloat> position, GLfloat radius, GLint sides)
+    Circle(Vec3D<GLfloat> position, GLfloat radius, GLint sides) : Shape(position)
     {
-        this->position = position;
         this->radius = radius;
-        this->sides = sides;
-        this->num_of_vertices = this->sides + 2;
-        this->update_vertices();
+        this->set_sides(sides);
     }
 
     /**
-     * @brief Gets the fill color of the circle.
+     * @brief Checks if a point is inside of the circle.
      *
-     * @return The fill color of the circle.
+     * @param point The point
      */
-    Color get_fill_color()
+    bool contains(Vec2D<GLfloat> point) override
     {
-        return this->fill_color;
-    }
+        Vec3D<GLfloat> center = this->get_position();
+        Vec2D<GLfloat> offset = point - Vec2D<GLfloat>(center.x, center.y);
 
-    /**
-     * @brief Gets the outline color of the circle.
-     *
-     * @return The outline color of the circle.
-     */
-    Color get_outline_color()
-    {
-        return this->outline_color;
-    }
-
-    /**
-     * @brief Gets the outline width of the circle.
-     *
-     * @return The outline width of the circle.
-     */
-    GLfloat get_outline_width()
-    {
-        return this->outline_width;
+        return offset.magnitude() <= this->radius;
     }
 
     /**
@@ -87,16 +131,6 @@ public:
     }
 
     /**
-     * @brief Gets the position of the circle.
-     *
-     * @return The position of the circle.
-     */
-    Vec3D<GLfloat> get_position()
-    {
-        return this->position;
-    }
-
-    /**
      * @brief Gets the radius of the circle.
      *
      * @return The radius of the circle.
@@ -107,53 +141,14 @@ public:
     }
 
     /**
-     * @brief Gets the vertices of the circle.
-     *
-     * @return The vertices of the circle.
-     */
-    GLfloat get_vertices()
-    {
-        return *this->vertices;
-    }
-
-    /**
-     * @brief Gets the number of vertices of the circle.
+     * @brief Gets the number of vertices of the circle, without the outline. The first one is
+     * the center.
      *
      * @return The number of vertices of the circle.
      */
     GLint get_num_of_vertices()
     {
-        return this->num_of_vertices;
-    }
-
-    /**
-     * @brief Sets the fill color of the circle.
-     *
-     * @param color The color to set the fill color to.
-     */
-    void set_fill_color(Color color)
-    {
-        this->fill_color = color;
-    }
-
-    /**
-     * @brief Sets the outline color of the circle.
-     *
-     * @param color The color to set the outline color to.
-     */
-    void set_outline_color(Color color)
-    {
-        this->outline_color = color;
-    }
-
-    /**
-     * @brief Sets the outline width of the circle.
-     *
-     * @param width The width to set the outline width to.
-     */
-    void set_outline_width(GLfloat width)
-    {
-        this->outline_width = width;
+        return this->sides + EXTRA_VERTICES;
     }
 
     /**
@@ -163,20 +158,8 @@ public:
      */
     void set_sides(GLint sides)
     {
-        this->sides = sides;
-        this->num_of_vertices = this->sides + 2;
-        this->update_vertices();
-    }
-
-    /**
-     * @brief Sets the position of the circle.
-     *
-     * @param position The position to set the circle to.
-     */
-    void set_position(Vec3D<GLfloat> position)
-    {
-        this->position = position;
-        this->update_vertices();
+        this->sides = std::max(sides, MIN_SIDES);
+        this->set_outdated();
     }
 
     /**
@@ -187,46 +170,7 @@ public:
     void set_radius(GLfloat radius)
     {
         this->radius = radius;
-        this->update_vertices();
-    }
-
-    /**
-     * @brief Updates the vertices of the circle.
-     */
-    void update_vertices()
-    {
-        Vertices3D *vertices = new Vertices3D(this->num_of_vertices, this->position);
-        for (int i = 1; i < this->num_of_vertices; i++)
-        {
-            Vertex3D vertex = Vertex3D(
-                this->position.x + (this->radius * cos(i * M_PI_2 / this->sides)),
-                this->position.y + (this->radius * sin(i * M_PI_2 / this->sides)),
-                this->position.z);
-            vertices->set(i, vertex);
-        }
-        this->vertices = vertices->as_glfloat_arr();
-    }
-
-    /**
-     * @brief Draws the circle.
-     */
-    void draw()
-    {
-        glEnableClientState(GL_VERTEX_ARRAY);
-        glVertexPointer(3, GL_FLOAT, 0, this->vertices);
-
-        // Draw the circle outline
-        if (this->outline_width > 0)
-        {
-            glColor3f(this->outline_color.r, this->outline_color.g, this->outline_color.b);
-            glLineWidth(this->outline_width);
-            glDrawArrays(GL_LINE_LOOP, 0, this->num_of_vertices);
-        }
-
-        // Draw the circle fill
-        glColor3f(this->fill_color.r, this->fill_color.g, this->fill_color.b);
-        glDrawArrays(GL_TRIANGLE_FAN, 0, this->num_of_vertices);
-        glDisableClientState(GL_VERTEX_ARRAY);
+        this->set_outdated();
     }
 };
 

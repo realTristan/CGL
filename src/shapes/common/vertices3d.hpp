@@ -3,6 +3,8 @@
 
 #include <GLFW/glfw3.h>
 
+#include <shapes/common/drawing.hpp>
+
 #include <utils/vector3d.hpp>
 
 #include <vector>
@@ -19,10 +21,12 @@ public:
     {
         this->points = std::vector<Vertex3D>();
     }
+
     Vertices3D(int n)
     {
         this->points = std::vector<Vertex3D>(n);
     }
+
     Vertices3D(int n, Vertex3D v)
     {
         this->points = std::vector<Vertex3D>(n, v);
@@ -56,7 +60,10 @@ public:
      */
     void set(int i, Vertex3D v)
     {
-        this->points[i] = v;
+        if (i >= 0 && i < (int)this->points.size())
+        {
+            this->points[i] = v;
+        }
     }
 
     /**
@@ -86,17 +93,19 @@ public:
      */
     GLfloat *as_glfloat_arr()
     {
-        GLfloat *vertices = new GLfloat[this->points.size() * 3];
+        // The caller has to delete[] this
+        GLfloat *vertices = new GLfloat[this->points.size() * Drawing::NUMBERS_PER_VERTEX];
+        size_t i = 0;
 
-        for (int i = 0; i < this->points.size(); i++)
+        for (const Vertex3D &point : this->points)
         {
-            vertices[i * 3] = this->points[i].x;
-            vertices[i * 3 + 1] = this->points[i].y;
-            vertices[i * 3 + 2] = this->points[i].z;
+            vertices[i++] = point.x;
+            vertices[i++] = point.y;
+            vertices[i++] = point.z;
         }
 
         return vertices;
     }
 };
 
-#endif // SHAPES_VERTICES_HPP
+#endif // SHAPES_VERTICES3D_HPP

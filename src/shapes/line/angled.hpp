@@ -14,7 +14,9 @@
 class AngledLine : public Line
 {
 private:
-    GLfloat angle;
+    static constexpr double HALF_TURN = 180; // Degrees
+
+    GLfloat angle; // In radians
     GLfloat length = 1;
 
 public:
@@ -26,11 +28,11 @@ public:
      * @param angle The angle of the line.
      * @param width The width of the line.
      */
-    AngledLine(Vec3D<GLfloat> start_position, GLfloat length, GLfloat angle, GLfloat width = 1) : Line(start_position, width)
+    AngledLine(Vec3D<GLfloat> start_position, GLfloat length, GLfloat angle, GLfloat width = 1)
+        : Line(start_position, width)
     {
-        this->angle = angle * (M_PI / 180);
         this->length = length;
-        this->set_end_position(this->calculate_end_position());
+        this->set_angle(angle);
     }
 
     /**
@@ -40,29 +42,43 @@ public:
      */
     Vec3D<GLfloat> calculate_end_position()
     {
-        GLfloat x = this->get_start_position().x + this->length;
-        GLfloat y = this->get_start_position().y + this->length * sin(this->angle);
-        return Vec3D<GLfloat>(x, y, 0);
+        Vec3D<GLfloat> start = this->get_start_position();
+        GLfloat x = start.x + this->length * cos(this->angle);
+        GLfloat y = start.y + this->length * sin(this->angle);
+
+        return Vec3D<GLfloat>(x, y, start.z);
     }
 
     /**
      * @brief Gets the angle of the line.
      *
-     * @return The angle of the line.
+     * @return The angle of the line, in degrees.
      */
     GLfloat get_angle()
     {
-        return this->angle;
+        return this->angle * (HALF_TURN / M_PI);
     }
 
     /**
      * @brief Sets the angle of the line.
      *
-     * @param angle The angle of the line.
+     * @param angle The angle of the line, in degrees.
      */
     void set_angle(GLfloat angle)
     {
-        this->angle = angle;
+        this->angle = angle * (M_PI / HALF_TURN);
+        this->set_end_position(this->calculate_end_position());
+    }
+
+    /**
+     * @brief Sets the start position of the line. The end moves with it.
+     *
+     * @param start_position The start position of the line.
+     */
+    void set_start_position(Vec3D<GLfloat> start_position)
+    {
+        Line::set_start_position(start_position);
+        this->set_end_position(this->calculate_end_position());
     }
 };
 

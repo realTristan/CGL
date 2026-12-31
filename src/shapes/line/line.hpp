@@ -3,7 +3,7 @@
 
 #include <GLFW/glfw3.h>
 
-#include <window/window.hpp>
+#include <shapes/common/drawing.hpp>
 
 #include <utils/vector3d.hpp>
 #include <utils/color.hpp>
@@ -15,11 +15,56 @@
 class Line
 {
 private:
+    static constexpr GLint CORNERS = 4;
+
     Vec3D<GLfloat> start_position;
     Vec3D<GLfloat> end_position;
 
     Color color = WHITE;
     GLfloat width = 1;
+
+    // The vertices are only created again after something has changed
+    std::vector<GLfloat> vertices;
+    bool is_outdated = true;
+
+    static void add_vertex(std::vector<GLfloat> *vertices, Vec3D<GLfloat> vertex)
+    {
+        vertices->push_back(vertex.x);
+        vertices->push_back(vertex.y);
+        vertices->push_back(vertex.z);
+    }
+
+    /**
+     * @brief Creates the vertices that the line is drawn with. These are the four corners,
+     * since the lines of OpenGL are thinner on high DPI screens and can't always be thick.
+     */
+    std::vector<GLfloat> create_vertices()
+    {
+        // Thicken steep lines sideways and flat lines upwards
+        Vec3D<GLfloat> size = this->end_position - this->start_position;
+        bool is_steep = fabs(size.y) > fabs(size.x);
+
+        // Anything thinner than a pixel would have gaps in it
+        GLfloat width = ceil(this->width);
+        Vec3D<GLfloat> offset = is_steep ? Vec3D<GLfloat>(width, 0, 0) : Vec3D<GLfloat>(0, width, 0);
+
+        std::vector<GLfloat> vertices;
+        Line::add_vertex(&vertices, this->start_position);
+        Line::add_vertex(&vertices, this->end_position);
+        Line::add_vertex(&vertices, this->end_position + offset);
+        Line::add_vertex(&vertices, this->start_position + offset);
+
+        return vertices;
+    }
+
+    void update_vertices()
+    {
+        if (this->is_outdated)
+        {
+            this->vertices = this->create_vertices();
+            this->is_outdated = false;
+        }
+    }
 
 public:
     /**
@@ -48,11 +93,29 @@ public:
     }
 
     /**
+     * @brief Gets the color of the line.
+     *
+     * @return The color of the line.
+     */
+    Color get_color()
+    {
+        return this->color;
+    }
+
+    /**
+     * @brief Gets the width of the line.
+     *
+     * @return The width of the line.
+     */
+    GLfloat get_width()
+    {
+        return this->width;
+    }
+
+    /**
      * @brief Sets the color of the line.
      *
      * @param color The color of the line.
-     *
-     * @return The color of the line.
      */
     void set_color(Color color)
     {
@@ -63,24 +126,22 @@ public:
      * @brief Sets the width of the line.
      *
      * @param width The width of the line.
-     *
-     * @return The width of the line.
      */
     void set_width(GLfloat width)
     {
         this->width = width;
+        this->is_outdated = true;
     }
 
     /**
      * @brief Sets the start position of the line.
      *
      * @param start_position The start position of the line.
-     *
-     * @return The start position of the line.
      */
     void set_start_position(Vec3D<GLfloat> start_position)
     {
         this->start_position = start_position;
+        this->is_outdated = true;
     }
 
     /**
@@ -97,42 +158,36 @@ public:
      * @brief Sets the end position of the line.
      *
      * @param end_position The end position of the line.
-     *
-     * @return The end position of the line.
      */
     void set_end_position(Vec3D<GLfloat> end_position)
     {
         this->end_position = end_position;
+        this->is_outdated = true;
+    }
+
+    /**
+     * @brief Gets the vertices that the line is drawn with. These are its four corners.
+     *
+     * @return The x, y and z of each vertex.
+     */
+    std::vector<GLfloat> get_vertices()
+    {
+        this->update_vertices();
+
+        return this->vertices;
     }
 
     /**
      * @brief Draws the line.
-     *
      */
     void draw()
     {
-        // Fill the vertices with extra vertices to make the line thicker
-        std::vector<GLfloat> vertices(this->width * 6);
-        for (int i = 0; i < this->width; i++)
-        {
-            vertices.push_back(this->start_position.x);
-            vertices.push_back(this->start_position.y + i);
-            vertices.push_back(this->start_position.z);
-            vertices.push_back(this->end_position.x);
-            vertices.push_back(this->end_position.y + i);
-            vertices.push_back(this->end_position.z);
-        }
+        this->update_vertices();
 
-        // Enable vertex arrays
-        glEnableClientState(GL_VERTEX_ARRAY);
-        // Set the vertex pointer
-        glVertexPointer(3, GL_FLOAT, 0, vertices.data());
-        // Set the color
-        glColor3f(this->color.r, this->color.g, this->color.b);
-        // Draw the line
-        glDrawArrays(GL_LINES, 0, this->width * 4);
-        // Disable vertex arrays
-        glDisableClientState(GL_VERTEX_ARRAY);
+        Drawing::begin_vertices(this->vertices.data());
+        Drawing::set_color(this->color);
+        glDrawArrays(GL_TRIANGLE_FAN, 0, CORNERS);
+        Drawing::end_vertices();
     }
 };
 
