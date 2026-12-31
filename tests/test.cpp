@@ -100,18 +100,14 @@ static void test_angled_line()
 
 static void test_line_vertices()
 {
-    // Every vertex belongs to the line, even if the width isn't a whole number. A
-    // vertical line gets thicker sideways
+    // A vertical line gets thicker sideways, by a whole number of pixels
     PositionedLine line(Vec3D<GLfloat>(50, 50, 0), Vec3D<GLfloat>(50, 90, 0), 2.5);
     std::vector<GLfloat> vertices = line.get_vertices();
-    const int THIN_LINES = 3;
-    CHECK(vertices.size() == THIN_LINES * 2 * 3);
-
-    for (int i = 0; i < THIN_LINES; i++)
-    {
-        CHECK(near(get_vertex(vertices.data(), i * 2), Vec3D<GLfloat>(50 + i, 50, 0)));
-        CHECK(near(get_vertex(vertices.data(), i * 2 + 1), Vec3D<GLfloat>(50 + i, 90, 0)));
-    }
+    CHECK(vertices.size() == 4 * 3);
+    CHECK(near(get_vertex(vertices.data(), 0), Vec3D<GLfloat>(50, 50, 0)));
+    CHECK(near(get_vertex(vertices.data(), 1), Vec3D<GLfloat>(50, 90, 0)));
+    CHECK(near(get_vertex(vertices.data(), 2), Vec3D<GLfloat>(53, 90, 0)));
+    CHECK(near(get_vertex(vertices.data(), 3), Vec3D<GLfloat>(53, 50, 0)));
 }
 
 static void test_vertices_are_reused()
@@ -130,7 +126,7 @@ static void test_vertices_are_reused()
     line.set_end_position(Vec3D<GLfloat>(20, 0, 0));
     CHECK(near(get_vertex(line.get_vertices().data(), 1), Vec3D<GLfloat>(20, 0, 0)));
     line.set_width(3);
-    CHECK(line.get_vertices().size() == 3 * 2 * 3);
+    CHECK(near(get_vertex(line.get_vertices().data(), 3), Vec3D<GLfloat>(0, 3, 0)));
 }
 
 static void test_rect_vertices()
@@ -249,6 +245,31 @@ static void test_breakout_winning()
     CHECK(game.get_score() == Breakout::BRICK_ROWS * Breakout::BRICKS_PER_ROW);
 }
 
+static void test_breakout_slow_frames()
+{
+    // Shoot straight up, and time it so that the ball ends up inside of a brick
+    const double SLOW_FRAME = 0.025;
+    const double OFFSET = 0.0117;
+    const int MAX_FRAMES = 100;
+
+    Breakout game;
+    game.move_paddle(380);
+    game.launch();
+    game.update(OFFSET);
+
+    for (int i = 0; i < MAX_FRAMES && game.get_score() == 0; i++)
+    {
+        game.update(SLOW_FRAME);
+    }
+
+    // It bounces back, instead of going through all of them
+    double height = game.get_ball_position().y;
+    CHECK(game.get_score() == 1);
+    CHECK(height > 390);
+    game.update(SLOW_FRAME);
+    CHECK(game.get_ball_position().y < height);
+}
+
 static bool is_close(int a, int b)
 {
     return abs(a - b) <= 1;
@@ -359,6 +380,46 @@ static void test_drawing_line(Window *window)
     CHECK(pixel_is(55, 100, BLACK));
 }
 
+// Count the pixels of a column that aren't black
+static int count_column(int x, int height)
+{
+    int count = 0;
+
+    for (int y = 0; y < height; y++)
+    {
+        count += pixel_is(x, y, BLACK) ? 0 : 1;
+    }
+
+    return count;
+}
+
+// On a high DPI screen (e.g. on a Mac) every unit is two pixels. Nothing gets thinner there
+static void test_high_dpi(Window *window)
+{
+    const int SIZE = 200;
+    const int SCALE = 2;
+    const int UNITS = SIZE / SCALE;
+    glMatrixMode(GL_PROJECTION);
+    glPushMatrix();
+    glLoadIdentity();
+    glOrtho(0, UNITS, 0, UNITS, 0, 1);
+
+    PositionedLine line(Vec3D<GLfloat>(10, 50, 0), Vec3D<GLfloat>(90, 50, 0), 5);
+    window->clear(BLACK);
+    line.draw();
+    CHECK(count_column(100, SIZE) == 5 * SCALE);
+
+    Circle circle(Vec3D<GLfloat>(50, 50, 0), 30, 64);
+    circle.set_filled(false);
+    circle.set_outline_width(6);
+    window->clear(BLACK);
+    circle.draw();
+    CHECK(abs(count_column(100, SIZE) - 6 * SCALE * 2) <= 2);
+
+    glPopMatrix();
+    glMatrixMode(GL_MODELVIEW);
+}
+
 static void test_keys(Window *window)
 {
     // Nothing is pressed
@@ -395,6 +456,13 @@ static void test_framerate(Window *window)
 
 static void test_title(Window *window)
 {
+    // Even before it's open
+    std::string old_title = "Another title that is too long to be stored inside of the string";
+    Window unopened(100, 100, old_title.c_str());
+    old_title.assign(old_title.size(), ' ');
+    CHECK(std::string(unopened.get_title()) ==
+          "Another title that is too long to be stored inside of the string");
+
     // The window keeps its own copy of the title
     {
         std::string title = "A title that is too long to be stored inside of the string";
@@ -406,11 +474,30 @@ static void test_title(Window *window)
 
 static void test_second_window(Window *window)
 {
-    // Closing a window doesn't close the other ones
+    // Each window draws its own frame
     Window second(100, 100, "Second");
+    CHECK(!second.is_open());
     CHECK(second.init());
+    window->clear(RED);
+    second.clear(BLUE);
+    CHECK(pixel_is(50, 50, BLUE));
+    window->clear();
+    CHECK(pixel_is(50, 50, RED));
+
+    // Resizing a window doesn't make the other one draw in it
+    second.set_size(150, 120);
+
+    for (int i = 0; i < 20; i++)
+    {
+        glfwWaitEventsTimeout(0.01);
+    }
+
+    CHECK(glfwGetCurrentContext() == window->get_glfw_window());
+
+    // Closing a window doesn't close the other ones
     second.close();
     second.close();
+    CHECK(!second.is_open());
     CHECK(window->is_open());
 
     // A window also closes when it goes out of scope
@@ -420,7 +507,6 @@ static void test_second_window(Window *window)
     }
 
     CHECK(window->is_open());
-    glfwMakeContextCurrent(window->get_glfw_window());
 
     Vec2D<GLfloat> mouse_from_bottom = window->get_mouse();
     std::unique_ptr<Vec2D<double>> mouse(window->get_mouse_position());
@@ -454,6 +540,7 @@ static void test_window()
     test_drawing_rect(&window);
     test_transparency(&window);
     test_drawing_line(&window);
+    test_high_dpi(&window);
     test_keys(&window);
     test_framerate(&window);
     test_title(&window);
@@ -479,6 +566,7 @@ int main()
     test_breakout_launch();
     test_breakout_losing();
     test_breakout_winning();
+    test_breakout_slow_frames();
 
     test_window();
 

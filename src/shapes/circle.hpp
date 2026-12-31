@@ -28,18 +28,37 @@ private:
     GLfloat radius;
 
     /**
-     * @brief Gets one of the vertices that are on the outside of the circle.
+     * @brief Gets one of the corners in between the sides.
      *
      * @param side The side that it belongs to
+     * @param distance How far it is from the center
      */
-    Vertex3D get_side_vertex(int side)
+    Vertex3D get_corner(int side, GLfloat distance)
     {
         Vec3D<GLfloat> center = this->get_position();
         double angle = side * 2 * M_PI / this->sides;
-        GLfloat x = center.x + this->radius * cos(angle);
-        GLfloat y = center.y + this->radius * sin(angle);
+        GLfloat x = center.x + distance * cos(angle);
+        GLfloat y = center.y + distance * sin(angle);
 
         return Vertex3D(x, y, center.z);
+    }
+
+    /**
+     * @brief Adds the vertices of the outline. It's a strip that goes back to the first corner,
+     * and every corner has a vertex on the outside and one on the inside.
+     */
+    void add_outline(Vertices3D *vertices)
+    {
+        // The corners are further from the center than the middle of the sides
+        GLfloat half_width = this->get_outline_width() / 2 / cos(M_PI / this->sides);
+        GLfloat outside = this->radius + half_width;
+        GLfloat inside = std::max(this->radius - half_width, 0.0f);
+
+        for (int i = 0; i <= this->sides; i++)
+        {
+            vertices->push_back(this->get_corner(i, outside));
+            vertices->push_back(this->get_corner(i, inside));
+        }
     }
 
 protected:
@@ -51,7 +70,12 @@ protected:
 
         for (int i = 1; i < count; i++)
         {
-            vertices.set(i, this->get_side_vertex(i));
+            vertices.set(i, this->get_corner(i, this->radius));
+        }
+
+        if (this->get_outline_width() > 0)
+        {
+            this->add_outline(&vertices);
         }
 
         return vertices;
@@ -64,9 +88,9 @@ protected:
 
     void draw_outline() override
     {
-        // Skip the first vertex, so that it doesn't go through the center
-        glLineWidth(this->get_outline_width());
-        glDrawArrays(GL_LINE_LOOP, 1, this->sides);
+        // This isn't made of lines, since OpenGL limits how thick those can be, and draws them
+        // thinner on high DPI screens
+        glDrawArrays(GL_TRIANGLE_STRIP, this->get_num_of_vertices(), (this->sides + 1) * 2);
     }
 
 public:
@@ -117,7 +141,8 @@ public:
     }
 
     /**
-     * @brief Gets the number of vertices of the circle. The first one is the center.
+     * @brief Gets the number of vertices of the circle, without the outline. The first one is
+     * the center.
      *
      * @return The number of vertices of the circle.
      */

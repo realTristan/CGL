@@ -15,6 +15,8 @@
 class Line
 {
 private:
+    static constexpr GLint CORNERS = 4;
+
     Vec3D<GLfloat> start_position;
     Vec3D<GLfloat> end_position;
 
@@ -33,22 +35,24 @@ private:
     }
 
     /**
-     * @brief Creates the vertices that the line is drawn with. A thick line is made of
-     * several thin ones, next to each other.
+     * @brief Creates the vertices that the line is drawn with. These are the four corners,
+     * since the lines of OpenGL are thinner on high DPI screens and can't always be thick.
      */
     std::vector<GLfloat> create_vertices()
     {
         // Thicken steep lines sideways and flat lines upwards
         Vec3D<GLfloat> size = this->end_position - this->start_position;
         bool is_steep = fabs(size.y) > fabs(size.x);
-        std::vector<GLfloat> vertices;
 
-        for (int i = 0; i < this->width; i++)
-        {
-            Vec3D<GLfloat> offset = is_steep ? Vec3D<GLfloat>(i, 0, 0) : Vec3D<GLfloat>(0, i, 0);
-            Line::add_vertex(&vertices, this->start_position + offset);
-            Line::add_vertex(&vertices, this->end_position + offset);
-        }
+        // Anything thinner than a pixel would have gaps in it
+        GLfloat width = ceil(this->width);
+        Vec3D<GLfloat> offset = is_steep ? Vec3D<GLfloat>(width, 0, 0) : Vec3D<GLfloat>(0, width, 0);
+
+        std::vector<GLfloat> vertices;
+        Line::add_vertex(&vertices, this->start_position);
+        Line::add_vertex(&vertices, this->end_position);
+        Line::add_vertex(&vertices, this->end_position + offset);
+        Line::add_vertex(&vertices, this->start_position + offset);
 
         return vertices;
     }
@@ -162,8 +166,7 @@ public:
     }
 
     /**
-     * @brief Gets the vertices that the line is drawn with. A thick line is made of
-     * several thin ones, next to each other.
+     * @brief Gets the vertices that the line is drawn with. These are its four corners.
      *
      * @return The x, y and z of each vertex.
      */
@@ -180,12 +183,10 @@ public:
     void draw()
     {
         this->update_vertices();
-        int num_of_vertices = this->vertices.size() / Drawing::NUMBERS_PER_VERTEX;
 
         Drawing::begin_vertices(this->vertices.data());
         Drawing::set_color(this->color);
-        glLineWidth(1);
-        glDrawArrays(GL_LINES, 0, num_of_vertices);
+        glDrawArrays(GL_TRIANGLE_FAN, 0, CORNERS);
         Drawing::end_vertices();
     }
 };

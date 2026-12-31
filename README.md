@@ -3,7 +3,7 @@
 ![image](https://github.com/realTristan/CGL/assets/75189508/f932e185-caa2-4ff6-bdfd-a1d29ff334d6)
 
 ### Lines of Code
-`1885`
+`1920`
 
 # Build
 CGL is only headers, so to use it put `src` in your include path and link to GLFW and OpenGL.
