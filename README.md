@@ -3,7 +3,7 @@
 ![image](https://github.com/realTristan/CGL/assets/75189508/f932e185-caa2-4ff6-bdfd-a1d29ff334d6)
 
 ### Lines of Code
-`1169`
+`1237`
 
 # Build
 CGL is only headers, so to use it put `src` in your include path and link to GLFW and OpenGL.
@@ -62,6 +62,9 @@ Window::open_context({800, 600, "Example"}, [](Window *window) {
 - [ ] Polygons
 - [ ] Images
 - [ ] Text
+
+# Style
+`make format` formats the code, and `make lint` checks it (including missing curly brackets). They need `clang-format` and `clang-tidy`.
 
 # License
 MIT License
