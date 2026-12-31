@@ -4,7 +4,7 @@ CXXFLAGS ?= -O2 -Wall -Wextra
 
 ifeq ($(OS),Windows_NT)
 GLFW_INCLUDE = -I"GLFW/include"
-LDLIBS = -L"GLFW/lib" -l:libglfw3dll.a -l:libglfw3.a -lopengl32 -lglfw3
+LDLIBS = -L"GLFW/lib" -lglfw3dll -lopengl32
 else ifeq ($(shell uname -s),Darwin)
 GLFW_INCLUDE = $(shell pkg-config --cflags glfw3) -DGL_SILENCE_DEPRECATION
 LDLIBS = $(shell pkg-config --libs glfw3) -framework OpenGL
@@ -12,7 +12,7 @@ else
 LDLIBS = -lglfw -lGL
 endif
 
-# The test to run, e.g. "make DEMO=circle"
+# The demo to run, e.g. "make DEMO=circle"
 DEMO ?=
 
 .PHONY: all compile link execute test format lint

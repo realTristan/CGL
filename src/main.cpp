@@ -24,7 +24,7 @@ static const Demo DEMOS[] = {
     {"breakout", TestingBreakout::start},
 };
 
-// Find a test by its name. Returns null if there is none
+// Find a demo by its name. Returns null if there is none
 static const Demo *find_demo(const std::string &name)
 {
     for (const Demo &demo : DEMOS)
@@ -40,8 +40,8 @@ static const Demo *find_demo(const std::string &name)
 
 static void print_unknown_demo(const std::string &name)
 {
-    std::cerr << "Unknown test: " << name << std::endl;
-    std::cerr << "The tests are:";
+    std::cerr << "Unknown demo: " << name << std::endl;
+    std::cerr << "The demos are:";
 
     for (const Demo &demo : DEMOS)
     {
@@ -51,7 +51,7 @@ static void print_unknown_demo(const std::string &name)
     std::cerr << std::endl;
 }
 
-// Run with the name of a test, e.g. "main circle"
+// Run with the name of a demo, e.g. "main circle"
 int main(int argc, char **argv)
 {
     std::string name = argc > 1 ? argv[1] : DEMOS[0].name;
