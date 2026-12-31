@@ -8,7 +8,7 @@
 </p>
 
 ### Lines of Code
-`1920`
+`1914`
 
 # Build
 CGL is only headers, so to use it put `src` in your include path and link to GLFW and OpenGL.

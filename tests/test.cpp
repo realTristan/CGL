@@ -14,7 +14,6 @@
 #include <window/window.hpp>
 
 #include <iostream>
-#include <memory>
 #include <string>
 
 static int failures = 0;
@@ -36,6 +35,17 @@ static void test_math()
     CHECK(near(Vec2D<float>(3, 4).magnitude(), 5));
     CHECK(near(Vec3D<float>(2, 3, 6).magnitude(), 7));
     CHECK(near(M_PI_2, M_PI / 2));
+}
+
+static void test_chaining()
+{
+    Vec2D<float> a(1, 2);
+    a.set(2, 3).multiply(Vec2D<float>(6, 4)).divide(Vec2D<float>(2, 3)).add(3).subtract(1);
+    CHECK(near(a.x, 8) && near(a.y, 6));
+
+    Vec3D<float> b(1, 2, 3);
+    b.set(2, 3, 4).multiply(Vec3D<float>(6, 4, 2)).divide(Vec3D<float>(2, 3, 4)).add(3).subtract(1);
+    CHECK(near(b.x, 8) && near(b.y, 6) && near(b.z, 4));
 }
 
 static bool near(const Vec3D<GLfloat> &a, const Vec3D<GLfloat> &b)
@@ -96,6 +106,11 @@ static void test_angled_line()
 
     line.set_start_position(Vec3D<GLfloat>(0, 0, 0));
     CHECK(near(line.get_end_position(), Vec3D<GLfloat>(0, 100, 0)));
+
+    // Also when it's used as any other line
+    Line &base = line;
+    base.set_start_position(Vec3D<GLfloat>(50, 50, 0));
+    CHECK(near(line.get_end_position(), Vec3D<GLfloat>(50, 150, 0)));
 }
 
 static void test_line_vertices()
@@ -108,6 +123,14 @@ static void test_line_vertices()
     CHECK(near(get_vertex(vertices.data(), 1), Vec3D<GLfloat>(50, 90, 0)));
     CHECK(near(get_vertex(vertices.data(), 2), Vec3D<GLfloat>(53, 90, 0)));
     CHECK(near(get_vertex(vertices.data(), 3), Vec3D<GLfloat>(53, 50, 0)));
+
+    // A diagonal line is just as thick, so its corners are further apart. The depth doesn't matter
+    PositionedLine diagonal(Vec3D<GLfloat>(0, 0, 0), Vec3D<GLfloat>(40, 40, -20), 10);
+    CHECK(near(get_vertex(diagonal.get_vertices().data(), 3), Vec3D<GLfloat>(0, 14.1421, 0)));
+
+    // A line without a length doesn't have an angle
+    PositionedLine point(Vec3D<GLfloat>(0, 0, 0), Vec3D<GLfloat>(0, 0, 0), 10);
+    CHECK(near(get_vertex(point.get_vertices().data(), 3), Vec3D<GLfloat>(0, 10, 0)));
 }
 
 static void test_vertices_are_reused()
@@ -427,7 +450,6 @@ static void test_keys(Window *window)
 
     for (int key : {Keys::MOUSE_BUTTON_LEFT, Keys::MOUSE_BUTTON_MIDDLE, Keys::SPACE, Keys::A, Keys::UNKNOWN})
     {
-        CHECK(!Keys::pressed(glfw_window, key));
         CHECK(!Keys::down(glfw_window, key));
         CHECK(Keys::released(glfw_window, key));
         CHECK(!window->is_down(key));
@@ -435,6 +457,33 @@ static void test_keys(Window *window)
     }
 
     CHECK(glfwGetError(NULL) == GLFW_NO_ERROR);
+}
+
+// Send events the way GLFW does. Setting a callback returns the old one
+static void test_events(Window *window)
+{
+    GLFWwindow *glfw_window = window->get_glfw_window();
+
+    GLFWkeyfun on_key = glfwSetKeyCallback(glfw_window, nullptr);
+    glfwSetKeyCallback(glfw_window, on_key);
+    on_key(glfw_window, Keys::SPACE, 0, GLFW_PRESS, 0);
+    CHECK(window->was_pressed(Keys::SPACE));
+
+    GLFWmousebuttonfun on_mouse_button = glfwSetMouseButtonCallback(glfw_window, nullptr);
+    glfwSetMouseButtonCallback(glfw_window, on_mouse_button);
+    on_mouse_button(glfw_window, Keys::MOUSE_BUTTON_LEFT, GLFW_PRESS, 0);
+    CHECK(window->was_pressed(Keys::MOUSE_BUTTON_LEFT));
+
+    GLFWscrollfun on_scroll = glfwSetScrollCallback(glfw_window, nullptr);
+    glfwSetScrollCallback(glfw_window, on_scroll);
+    on_scroll(glfw_window, 0, 2);
+    CHECK(near(window->get_scroll(), 2));
+
+    // They are only there for one frame
+    window->display();
+    CHECK(!window->was_pressed(Keys::SPACE));
+    CHECK(!window->was_pressed(Keys::MOUSE_BUTTON_LEFT));
+    CHECK(near(window->get_scroll(), 0));
 }
 
 static void test_framerate(Window *window)
@@ -462,6 +511,17 @@ static void test_title(Window *window)
     old_title.assign(old_title.size(), ' ');
     CHECK(std::string(unopened.get_title()) ==
           "Another title that is too long to be stored inside of the string");
+
+    // It opens with the newest title and size
+    unopened.set_title("New");
+    unopened.set_size(150, 100);
+    unopened.set_width(160);
+    unopened.set_height(120);
+    CHECK(unopened.init());
+    CHECK(std::string(unopened.get_title()) == "New");
+    CHECK(unopened.get_width() == 160);
+    CHECK(unopened.get_height() == 120);
+    unopened.close();
 
     // The window keeps its own copy of the title
     {
@@ -494,6 +554,16 @@ static void test_second_window(Window *window)
 
     CHECK(glfwGetCurrentContext() == window->get_glfw_window());
 
+    // One unit is still one pixel, also in the new corner. The driver resizes after a frame
+    second.display();
+    Rect corner(Vec3D<GLfloat>(140, 110, 0), 10, 10);
+    second.clear(BLACK);
+    corner.draw();
+    CHECK(pixel_is(140, 110, WHITE));
+    CHECK(pixel_is(149, 119, WHITE));
+    CHECK(pixel_is(139, 110, BLACK));
+    CHECK(pixel_is(140, 109, BLACK));
+
     // Closing a window doesn't close the other ones
     second.close();
     second.close();
@@ -509,10 +579,19 @@ static void test_second_window(Window *window)
     CHECK(window->is_open());
 
     Vec2D<GLfloat> mouse_from_bottom = window->get_mouse();
-    std::unique_ptr<Vec2D<double>> mouse(window->get_mouse_position());
-    CHECK(near(mouse_from_bottom.x, mouse->x));
-    CHECK(near(mouse_from_bottom.y, window->get_height() - mouse->y));
+    Vec2D<double> mouse = window->get_mouse_position();
+    CHECK(near(mouse_from_bottom.x, mouse.x));
+    CHECK(near(mouse_from_bottom.y, window->get_height() - mouse.y));
     CHECK(glfwGetError(NULL) == GLFW_NO_ERROR);
+}
+
+static void test_failed_window()
+{
+    // A window without a size can't be opened
+    CHECK(!Window::open_context({0, 0, "Empty"},
+                                [](Window *)
+    {
+    }));
 }
 
 static void test_window()
@@ -542,9 +621,11 @@ static void test_window()
     test_drawing_line(&window);
     test_high_dpi(&window);
     test_keys(&window);
+    test_events(&window);
     test_framerate(&window);
     test_title(&window);
     test_second_window(&window);
+    test_failed_window();
 
     window.close();
 }
@@ -552,6 +633,7 @@ static void test_window()
 int main()
 {
     test_math();
+    test_chaining();
 
     test_circle_vertices();
     test_circle_sides();

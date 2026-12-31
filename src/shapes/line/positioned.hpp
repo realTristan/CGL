@@ -8,6 +8,8 @@
 class PositionedLine : public Line
 {
 public:
+    using Line::set_end_position;
+
     /**
      * @brief Creates a new line.
      *

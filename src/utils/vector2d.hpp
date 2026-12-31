@@ -117,7 +117,7 @@ public:
     }
 
     // Set the vector
-    Vec2D<T> set(T x, T y)
+    Vec2D<T> &set(T x, T y)
     {
         this->x = x;
         this->y = y;
@@ -126,7 +126,7 @@ public:
     }
 
     // Multiply by another vector
-    Vec2D<T> multiply(const Vec2D<T> &v)
+    Vec2D<T> &multiply(const Vec2D<T> &v)
     {
         this->x *= v.x;
         this->y *= v.y;
@@ -135,7 +135,7 @@ public:
     }
 
     // Divide by another vector
-    Vec2D<T> divide(const Vec2D<T> &v)
+    Vec2D<T> &divide(const Vec2D<T> &v)
     {
         this->x /= v.x;
         this->y /= v.y;
@@ -144,7 +144,7 @@ public:
     }
 
     // Add a scalar
-    Vec2D<T> add(T f)
+    Vec2D<T> &add(T f)
     {
         this->x += f;
         this->y += f;
@@ -153,7 +153,7 @@ public:
     }
 
     // Subtract a scalar
-    Vec2D<T> subtract(T f)
+    Vec2D<T> &subtract(T f)
     {
         this->x -= f;
         this->y -= f;
