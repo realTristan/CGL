@@ -34,65 +34,180 @@ static void test_math()
     CHECK(near(M_PI_2, M_PI / 2));
 }
 
-static void test_circle()
+static bool near(const Vec3D<GLfloat> &a, const Vec3D<GLfloat> &b)
 {
-    Circle circle(Vec3D<GLfloat>(100, 50, 0), 10, 4);
+    return near(a.x, b.x) && near(a.y, b.y) && near(a.z, b.z);
+}
+
+// Read a vertex from an array of numbers
+static Vec3D<GLfloat> get_vertex(const GLfloat *vertices, int index)
+{
+    const GLfloat *vertex = vertices + index * 3;
+
+    return Vec3D<GLfloat>(vertex[0], vertex[1], vertex[2]);
+}
+
+static void test_circle_vertices()
+{
+    const Vec3D<GLfloat> CENTER = Vec3D<GLfloat>(100, 50, 0);
+    const GLfloat RADIUS = 10;
+
+    Circle circle(CENTER, RADIUS, 4);
     const GLfloat *vertices = circle.get_vertices();
     CHECK(circle.get_num_of_vertices() == 6);
-    CHECK(near(vertices[0], 100) && near(vertices[1], 50));
+    CHECK(near(get_vertex(vertices, 0), CENTER));
 
-    for (int i = 1; i < 6; i++)
+    for (int i = 1; i < circle.get_num_of_vertices(); i++)
     {
-        CHECK(near(hypot(vertices[i * 3] - 100, vertices[i * 3 + 1] - 50), 10));
+        Vec3D<GLfloat> offset = get_vertex(vertices, i) - CENTER;
+        CHECK(near(offset.magnitude(), RADIUS));
     }
 
     // The outside is closed, and goes all the way around
-    CHECK(near(vertices[3], vertices[15]) && near(vertices[4], vertices[16]));
-    CHECK(near(vertices[3], 100) && near(vertices[4], 60));
-    CHECK(near(vertices[9], 100) && near(vertices[10], 40));
-
-    // A circle needs at least 3 sides
-    circle.set_sides(0);
-    CHECK(circle.get_sides() == 3 && circle.get_num_of_vertices() == 5);
+    CHECK(near(get_vertex(vertices, 1), get_vertex(vertices, 5)));
+    CHECK(near(get_vertex(vertices, 1), Vec3D<GLfloat>(100, 60, 0)));
+    CHECK(near(get_vertex(vertices, 3), Vec3D<GLfloat>(100, 40, 0)));
 }
 
-static void test_lines()
+static void test_circle_sides()
+{
+    // A circle needs at least 3 sides
+    Circle circle(Vec3D<GLfloat>(100, 50, 0), 10, 4);
+    circle.set_sides(0);
+    CHECK(circle.get_sides() == 3);
+    CHECK(circle.get_num_of_vertices() == 5);
+}
+
+static void test_angled_line()
 {
     // A line is as long as its length, at its angle
     AngledLine line(Vec3D<GLfloat>(10, 20, 0), 100, 60);
     CHECK(near(line.get_angle(), 60));
-    CHECK(near(line.get_end_position().x, 60) && near(line.get_end_position().y, 106.602));
+    CHECK(near(line.get_end_position(), Vec3D<GLfloat>(60, 106.6025, 0)));
 
     // The end follows the angle and the start
     line.set_angle(90);
     CHECK(near(line.get_angle(), 90));
-    CHECK(near(line.get_end_position().x, 10) && near(line.get_end_position().y, 120));
-    line.set_start_position(Vec3D<GLfloat>(0, 0, 0));
-    CHECK(near(line.get_end_position().x, 0) && near(line.get_end_position().y, 100));
+    CHECK(near(line.get_end_position(), Vec3D<GLfloat>(10, 120, 0)));
 
+    line.set_start_position(Vec3D<GLfloat>(0, 0, 0));
+    CHECK(near(line.get_end_position(), Vec3D<GLfloat>(0, 100, 0)));
+}
+
+static void test_line_vertices()
+{
     // Every vertex belongs to the line, even if the width isn't a whole number. A
     // vertical line gets thicker sideways
-    PositionedLine vertical(Vec3D<GLfloat>(50, 50, 0), Vec3D<GLfloat>(50, 90, 0), 2.5);
-    std::vector<GLfloat> vertices = vertical.get_vertices();
-    CHECK(vertices.size() == 3 * 2 * 3);
+    PositionedLine line(Vec3D<GLfloat>(50, 50, 0), Vec3D<GLfloat>(50, 90, 0), 2.5);
+    std::vector<GLfloat> vertices = line.get_vertices();
+    const int THIN_LINES = 3;
+    CHECK(vertices.size() == THIN_LINES * 2 * 3);
 
-    for (size_t i = 0; i < vertices.size(); i += 6)
+    for (int i = 0; i < THIN_LINES; i++)
     {
-        CHECK(near(vertices[i], 50 + i / 6) && near(vertices[i + 3], 50 + i / 6));
-        CHECK(near(vertices[i + 1], 50) && near(vertices[i + 4], 90));
+        CHECK(near(get_vertex(vertices.data(), i * 2), Vec3D<GLfloat>(50 + i, 50, 0)));
+        CHECK(near(get_vertex(vertices.data(), i * 2 + 1), Vec3D<GLfloat>(50 + i, 90, 0)));
     }
+}
+
+static bool is_close(int a, int b)
+{
+    return abs(a - b) <= 1;
 }
 
 // Check the color of a pixel, from the bottom left
 static bool pixel_is(int x, int y, Color color)
 {
-    GLubyte pixel[4];
+    GLubyte pixel[4] = {};
     glReadPixels(x, y, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
 
-    return abs(pixel[0] - color.r) <= 1 && abs(pixel[1] - color.g) <= 1 && abs(pixel[2] - color.b) <= 1;
+    return is_close(pixel[0], color.r) && is_close(pixel[1], color.g) && is_close(pixel[2], color.b);
 }
 
-static void test_drawing()
+static void test_clear(Window *window)
+{
+    // Colors go from 0 to 255
+    window->clear(ORANGE);
+    CHECK(pixel_is(100, 100, ORANGE));
+}
+
+static void test_drawing_circle(Window *window)
+{
+    Circle circle(Vec3D<GLfloat>(100, 100, 0), 50, 64);
+    circle.set_fill_color(PINK);
+    circle.set_outline_color(BLUE);
+    circle.set_outline_width(3);
+
+    window->clear(BLACK);
+    circle.draw();
+
+    // The outline doesn't go through the center of the circle
+    CHECK(pixel_is(100, 100, PINK));
+    CHECK(pixel_is(125, 100, PINK));
+    CHECK(pixel_is(75, 100, PINK));
+
+    CHECK(pixel_is(150, 100, BLUE));
+    CHECK(pixel_is(100, 50, BLUE));
+    CHECK(pixel_is(160, 100, BLACK));
+}
+
+static void test_drawing_line(Window *window)
+{
+    PositionedLine line(Vec3D<GLfloat>(50.5, 20, 0), Vec3D<GLfloat>(50.5, 180, 0), 5);
+    window->clear(BLACK);
+    line.draw();
+
+    CHECK(pixel_is(49, 100, BLACK));
+    CHECK(pixel_is(50, 100, WHITE));
+    CHECK(pixel_is(54, 100, WHITE));
+    CHECK(pixel_is(55, 100, BLACK));
+}
+
+static void test_keys(Window *window)
+{
+    // Nothing is pressed
+    GLFWwindow *glfw_window = window->get_glfw_window();
+
+    for (int key : {Keys::MOUSE_BUTTON_LEFT, Keys::MOUSE_BUTTON_MIDDLE, Keys::SPACE, Keys::A, Keys::UNKNOWN})
+    {
+        CHECK(!Keys::pressed(glfw_window, key));
+        CHECK(!Keys::down(glfw_window, key));
+        CHECK(Keys::released(glfw_window, key));
+    }
+
+    CHECK(glfwGetError(NULL) == GLFW_NO_ERROR);
+}
+
+static void test_framerate(Window *window)
+{
+    // The framerate is in frames per second, and not in screen refreshes
+    window->set_framerate(50);
+    double start = glfwGetTime();
+
+    for (int i = 0; i < 25; i++)
+    {
+        window->display();
+    }
+
+    double time = glfwGetTime() - start;
+    CHECK(time > 0.4);
+    CHECK(time < 1.0);
+}
+
+static void test_second_window(Window *window)
+{
+    // Closing a window doesn't close the other ones
+    Window second(100, 100, "Second");
+    CHECK(second.init());
+    second.close();
+    second.close();
+    CHECK(window->is_open());
+
+    std::unique_ptr<Vec2D<double>> mouse(window->get_mouse_position());
+    CHECK(glfwGetError(NULL) == GLFW_NO_ERROR);
+}
+
+static void test_window()
 {
     if (!glfwInit())
     {
@@ -102,7 +217,7 @@ static void test_drawing()
     }
 
     glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
-    Window window(200, 200, "Test"), second(100, 100, "Second");
+    Window window(200, 200, "Test");
 
     if (!window.init())
     {
@@ -111,67 +226,29 @@ static void test_drawing()
         return;
     }
 
-    // Colors go from 0 to 255
-    window.clear(ORANGE);
-    CHECK(pixel_is(100, 100, ORANGE));
+    test_clear(&window);
+    test_drawing_circle(&window);
+    test_drawing_line(&window);
+    test_keys(&window);
+    test_framerate(&window);
+    test_second_window(&window);
 
-    // The outline doesn't go through the center of the circle
-    Circle circle(Vec3D<GLfloat>(100, 100, 0), 50, 64);
-    circle.set_fill_color(PINK);
-    circle.set_outline_color(BLUE);
-    circle.set_outline_width(3);
-    window.clear(BLACK);
-    circle.draw();
-    CHECK(pixel_is(100, 100, PINK) && pixel_is(125, 100, PINK) && pixel_is(75, 100, PINK));
-    CHECK(pixel_is(150, 100, BLUE) && pixel_is(100, 50, BLUE));
-    CHECK(pixel_is(160, 100, BLACK));
-
-    PositionedLine line(Vec3D<GLfloat>(50.5, 20, 0), Vec3D<GLfloat>(50.5, 180, 0), 5);
-    window.clear(BLACK);
-    line.draw();
-    CHECK(pixel_is(50, 100, WHITE) && pixel_is(54, 100, WHITE));
-    CHECK(pixel_is(49, 100, BLACK) && pixel_is(55, 100, BLACK));
-
-    // Nothing is pressed
-    for (int key : {Keys::MOUSE_BUTTON_LEFT, Keys::MOUSE_BUTTON_MIDDLE, Keys::SPACE, Keys::A, -1})
-    {
-        CHECK(!Keys::pressed(window.get_glfw_window(), key));
-        CHECK(!Keys::down(window.get_glfw_window(), key));
-        CHECK(Keys::released(window.get_glfw_window(), key));
-    }
-
-    CHECK(glfwGetError(NULL) == GLFW_NO_ERROR);
-
-    // The framerate is in frames per second, and not in screen refreshes
-    window.set_framerate(50);
-    double start = glfwGetTime();
-
-    for (int i = 0; i < 25; i++)
-    {
-        window.display();
-    }
-
-    double time = glfwGetTime() - start;
-    CHECK(time > 0.4 && time < 1.0);
-
-    // Closing a window doesn't close the other ones
-    CHECK(second.init());
-    second.close();
-    second.close();
-    CHECK(window.is_open());
-    std::unique_ptr<Vec2D<double>> mouse(window.get_mouse_position());
-    CHECK(glfwGetError(NULL) == GLFW_NO_ERROR);
     window.close();
 }
 
 int main()
 {
     test_math();
-    test_circle();
-    test_lines();
-    test_drawing();
 
-    std::cout << (failures == 0 ? "All tests passed" : "Some tests failed") << std::endl;
+    test_circle_vertices();
+    test_circle_sides();
+    test_angled_line();
+    test_line_vertices();
 
-    return failures == 0 ? 0 : 1;
+    test_window();
+
+    bool passed = failures == 0;
+    std::cout << (passed ? "All tests passed" : "Some tests failed") << std::endl;
+
+    return passed ? 0 : 1;
 }
