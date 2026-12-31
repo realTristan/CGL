@@ -17,15 +17,15 @@ DEMO ?=
 
 .PHONY: all compile link execute test format lint
 
-all: compile link execute
+all: execute
 
 compile:
 	$(CXX) -std=c++20 $(CXXFLAGS) $(GLFW_INCLUDE) -I"src" -c src/main.cpp -o build/main.o
 
-link:
+link: compile
 	$(CXX) build/main.o -o build/main $(LDLIBS)
 
-execute:
+execute: link
 	./build/main $(DEMO)
 
 test:

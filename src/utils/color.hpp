@@ -56,10 +56,10 @@ public:
         return Color(r, g, b);
     }
 
-    // Generate a random color from the constant colors
+    // Generate a random color from the constant colors. MAGENTA is the same as PURPLE
     static Color random_color()
     {
-        const Color colors[] = {RED, GREEN, BLUE, YELLOW, CYAN, MAGENTA, WHITE, ORANGE, PURPLE, PINK};
+        const Color colors[] = {RED, GREEN, BLUE, YELLOW, CYAN, WHITE, ORANGE, PURPLE, PINK};
 
         return colors[rand() % std::size(colors)];
     }

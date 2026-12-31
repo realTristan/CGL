@@ -3,8 +3,6 @@
 
 #include <GLFW/glfw3.h>
 
-#include <shapes/common/drawing.hpp>
-
 #include <utils/vector3d.hpp>
 
 #include <vector>
@@ -20,11 +18,6 @@ public:
     Vertices3D()
     {
         this->points = std::vector<Vertex3D>();
-    }
-
-    Vertices3D(int n)
-    {
-        this->points = std::vector<Vertex3D>(n);
     }
 
     Vertices3D(int n, Vertex3D v)
@@ -43,16 +36,6 @@ public:
     }
 
     /**
-     * @brief Push a vertex into the vertices at the front
-     *
-     * @param v The vertex to push front
-     */
-    void push_front(Vertex3D v)
-    {
-        this->points.insert(this->points.begin(), v);
-    }
-
-    /**
      * @brief Sets the vertex at the specified index.
      *
      * @param i The index of the vertex to set.
@@ -67,16 +50,6 @@ public:
     }
 
     /**
-     * @brief Get the vertices in a vector of Vec3D<GLfloat>
-     *
-     * @return The vertices in a vector array
-     */
-    std::vector<Vertex3D> as_vector()
-    {
-        return this->points;
-    }
-
-    /**
      * @brief Get the vertices in an array of Vec3D<GLfloat>
      *
      * @return The vertices in an array
@@ -84,27 +57,6 @@ public:
     Vec3D<GLfloat> *as_vec3d_arr()
     {
         return this->points.data();
-    }
-
-    /**
-     * @brief Returns the vertices as a GLfloat array.
-     *
-     * @return GLfloat* The vertices as a GLfloat array.
-     */
-    GLfloat *as_glfloat_arr()
-    {
-        // The caller has to delete[] this
-        GLfloat *vertices = new GLfloat[this->points.size() * Drawing::NUMBERS_PER_VERTEX];
-        size_t i = 0;
-
-        for (const Vertex3D &point : this->points)
-        {
-            vertices[i++] = point.x;
-            vertices[i++] = point.y;
-            vertices[i++] = point.z;
-        }
-
-        return vertices;
     }
 };
 

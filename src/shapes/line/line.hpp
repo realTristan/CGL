@@ -10,6 +10,7 @@
 #include <utils/math.h>
 
 #include <math.h>
+#include <algorithm>
 #include <vector>
 
 class Line
@@ -46,6 +47,15 @@ private:
 
         // Anything thinner than a pixel would have gaps in it
         GLfloat width = ceil(this->width);
+
+        // A line at an angle has to move further to be just as thick
+        GLfloat longest_side = std::max(fabs(size.x), fabs(size.y));
+
+        if (longest_side > 0)
+        {
+            width *= hypot(size.x, size.y) / longest_side;
+        }
+
         Vec3D<GLfloat> offset = is_steep ? Vec3D<GLfloat>(width, 0, 0) : Vec3D<GLfloat>(0, width, 0);
 
         std::vector<GLfloat> vertices;
@@ -66,6 +76,18 @@ private:
         }
     }
 
+protected:
+    /**
+     * @brief Sets the end position of the line.
+     *
+     * @param end_position The end position of the line.
+     */
+    void set_end_position(Vec3D<GLfloat> end_position)
+    {
+        this->end_position = end_position;
+        this->is_outdated = true;
+    }
+
 public:
     /**
      * @brief Creates a new line.
@@ -81,6 +103,8 @@ public:
         this->color = color;
         this->width = width;
     }
+
+    virtual ~Line() = default;
 
     /**
      * @brief Gets the start position of the line.
@@ -138,7 +162,7 @@ public:
      *
      * @param start_position The start position of the line.
      */
-    void set_start_position(Vec3D<GLfloat> start_position)
+    virtual void set_start_position(Vec3D<GLfloat> start_position)
     {
         this->start_position = start_position;
         this->is_outdated = true;
@@ -152,17 +176,6 @@ public:
     Vec3D<GLfloat> get_end_position()
     {
         return this->end_position;
-    }
-
-    /**
-     * @brief Sets the end position of the line.
-     *
-     * @param end_position The end position of the line.
-     */
-    void set_end_position(Vec3D<GLfloat> end_position)
-    {
-        this->end_position = end_position;
-        this->is_outdated = true;
     }
 
     /**

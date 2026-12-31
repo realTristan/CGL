@@ -107,7 +107,7 @@ public:
     }
 
     // Set the vector
-    Vec3D<T> set(T x, T y, T z)
+    Vec3D<T> &set(T x, T y, T z)
     {
         this->x = x;
         this->y = y;
@@ -137,7 +137,7 @@ public:
     }
 
     // Multiply by another vector
-    Vec3D<T> multiply(const Vec3D<T> &v)
+    Vec3D<T> &multiply(const Vec3D<T> &v)
     {
         this->x *= v.x;
         this->y *= v.y;
@@ -147,7 +147,7 @@ public:
     }
 
     // Divide by another vector
-    Vec3D<T> divide(const Vec3D<T> &v)
+    Vec3D<T> &divide(const Vec3D<T> &v)
     {
         this->x /= v.x;
         this->y /= v.y;
@@ -157,7 +157,7 @@ public:
     }
 
     // Add a scalar
-    Vec3D<T> add(T f)
+    Vec3D<T> &add(T f)
     {
         this->x += f;
         this->y += f;
@@ -167,7 +167,7 @@ public:
     }
 
     // Subtract a scalar
-    Vec3D<T> subtract(T f)
+    Vec3D<T> &subtract(T f)
     {
         this->x -= f;
         this->y -= f;

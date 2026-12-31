@@ -75,7 +75,7 @@ public:
      *
      * @param start_position The start position of the line.
      */
-    void set_start_position(Vec3D<GLfloat> start_position)
+    void set_start_position(Vec3D<GLfloat> start_position) override
     {
         Line::set_start_position(start_position);
         this->set_end_position(this->calculate_end_position());

@@ -157,6 +157,16 @@ private:
     }
 
     /**
+     * @brief Prints why GLFW couldn't open the window.
+     */
+    static void print_error()
+    {
+        const char *description = nullptr;
+        glfwGetError(&description);
+        std::cerr << "Can't open the window: " << (description ? description : "unknown error") << std::endl;
+    }
+
+    /**
      * @brief Creates the GLFW window, and makes it current.
      *
      * @return true if successful, false otherwise.
@@ -281,11 +291,14 @@ public:
     {
         if (!glfwInit())
         {
+            Window::print_error();
+
             return 0;
         }
 
         if (!this->create_window())
         {
+            Window::print_error();
             Window::terminate_if_unused();
 
             return 0;
@@ -308,18 +321,21 @@ public:
      *
      * @param settings The window settings.
      * @param func The lambda function to run after the window is initialized.
+     * @return true if successful, false otherwise.
      */
-    static void open_context(WindowSettings settings, void (*func)(Window *window))
+    static bool open_context(WindowSettings settings, void (*func)(Window *window))
     {
         Window window(settings);
 
         if (!window.init())
         {
-            return;
+            return false;
         }
 
         func(&window);
         window.close();
+
+        return true;
     }
 
     /**
@@ -455,7 +471,11 @@ public:
     void set_title(const char *title)
     {
         this->remember_title(title);
-        glfwSetWindowTitle(this->window, this->title);
+
+        if (this->window)
+        {
+            glfwSetWindowTitle(this->window, this->title);
+        }
     }
 
     /**
@@ -468,7 +488,12 @@ public:
     {
         this->width = width;
         this->height = height;
-        glfwSetWindowSize(this->window, width, height);
+
+        // Before the window is open, init uses the size instead
+        if (this->window)
+        {
+            glfwSetWindowSize(this->window, width, height);
+        }
     }
 
     /**
@@ -478,8 +503,7 @@ public:
      */
     void set_width(int width)
     {
-        this->width = width;
-        glfwSetWindowSize(this->window, width, this->height);
+        this->set_size(width, this->height);
     }
 
     /**
@@ -489,8 +513,7 @@ public:
      */
     void set_height(int height)
     {
-        this->height = height;
-        glfwSetWindowSize(this->window, this->width, height);
+        this->set_size(this->width, height);
     }
 
     /**
@@ -571,29 +594,29 @@ public:
     /**
      * @brief Gets the window's position.
      *
-     * @return The position. The caller has to delete it
+     * @return The position
      */
-    Vec2D<int> *get_position()
+    Vec2D<int> get_position()
     {
         int x = 0;
         int y = 0;
         glfwGetWindowPos(this->window, &x, &y);
 
-        return new Vec2D<int>(x, y);
+        return Vec2D<int>(x, y);
     }
 
     /**
      * @brief Gets the position of the mouse relative to the window.
      *
-     * @return the position of the mouse, from the top left. The caller has to delete it
+     * @return the position of the mouse, from the top left
      */
-    Vec2D<double> *get_mouse_position()
+    Vec2D<double> get_mouse_position()
     {
         double x = 0.0;
         double y = 0.0;
         glfwGetCursorPos(this->window, &x, &y);
 
-        return new Vec2D<double>(x, y);
+        return Vec2D<double>(x, y);
     }
 };
 

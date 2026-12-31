@@ -14,9 +14,9 @@ public:
     static int start(void)
     {
         WindowSettings settings = {WINDOW_WIDTH, WINDOW_HEIGHT, "Testing Window Context"};
-        Window::open_context(settings, TestingWindowContext::draw);
+        bool opened = Window::open_context(settings, TestingWindowContext::draw);
 
-        return 0;
+        return opened ? 0 : -1;
     }
 
 private:

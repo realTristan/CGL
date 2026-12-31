@@ -7,18 +7,6 @@ class Keys
 {
 public:
     /**
-     * @brief Returns true if the specified key is pressed.
-     *
-     * @param window The GLFW window.
-     * @param key The key to check.
-     * @return true if the specified key is pressed.
-     */
-    static bool pressed(GLFWwindow *window, int key)
-    {
-        return get_glfw(window, key) == GLFW_PRESS;
-    }
-
-    /**
      * @brief Gets the state of the specified key or mouse button.
      *
      * @param window The GLFW window.
