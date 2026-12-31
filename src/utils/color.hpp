@@ -45,7 +45,7 @@ public:
     // Generate a random rgb color
     static Color random_rgb()
     {
-        return Color(rand() % 255, rand() % 255, rand() % 255);
+        return Color(rand() % 256, rand() % 256, rand() % 256);
     }
 
     // Generate a random color from the constant colors

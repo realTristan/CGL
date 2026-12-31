@@ -3,8 +3,6 @@
 
 #include <GLFW/glfw3.h>
 
-#include <window/window.hpp>
-
 #include <utils/vector3d.hpp>
 #include <utils/color.hpp>
 #include <utils/math.h>
@@ -106,31 +104,49 @@ public:
     }
 
     /**
+     * @brief Gets the vertices that the line is drawn with. A thick line is made of
+     * several thin ones, next to each other.
+     *
+     * @return The x, y and z of each vertex.
+     */
+    std::vector<GLfloat> get_vertices()
+    {
+        // Thicken steep lines sideways and flat lines upwards
+        bool steep = fabs(this->end_position.y - this->start_position.y) >
+                     fabs(this->end_position.x - this->start_position.x);
+
+        std::vector<GLfloat> vertices;
+        for (int i = 0; i < this->width; i++)
+        {
+            GLfloat x_offset = steep ? i : 0;
+            GLfloat y_offset = steep ? 0 : i;
+            vertices.push_back(this->start_position.x + x_offset);
+            vertices.push_back(this->start_position.y + y_offset);
+            vertices.push_back(this->start_position.z);
+            vertices.push_back(this->end_position.x + x_offset);
+            vertices.push_back(this->end_position.y + y_offset);
+            vertices.push_back(this->end_position.z);
+        }
+        return vertices;
+    }
+
+    /**
      * @brief Draws the line.
      *
      */
     void draw()
     {
-        // Fill the vertices with extra vertices to make the line thicker
-        std::vector<GLfloat> vertices(this->width * 6);
-        for (int i = 0; i < this->width; i++)
-        {
-            vertices.push_back(this->start_position.x);
-            vertices.push_back(this->start_position.y + i);
-            vertices.push_back(this->start_position.z);
-            vertices.push_back(this->end_position.x);
-            vertices.push_back(this->end_position.y + i);
-            vertices.push_back(this->end_position.z);
-        }
+        std::vector<GLfloat> vertices = this->get_vertices();
 
         // Enable vertex arrays
         glEnableClientState(GL_VERTEX_ARRAY);
         // Set the vertex pointer
         glVertexPointer(3, GL_FLOAT, 0, vertices.data());
         // Set the color
-        glColor3f(this->color.r, this->color.g, this->color.b);
+        glColor3ub(this->color.r, this->color.g, this->color.b);
         // Draw the line
-        glDrawArrays(GL_LINES, 0, this->width * 4);
+        glLineWidth(1);
+        glDrawArrays(GL_LINES, 0, vertices.size() / 3);
         // Disable vertex arrays
         glDisableClientState(GL_VERTEX_ARRAY);
     }

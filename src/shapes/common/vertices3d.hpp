@@ -86,9 +86,10 @@ public:
      */
     GLfloat *as_glfloat_arr()
     {
+        // The caller has to delete[] this
         GLfloat *vertices = new GLfloat[this->points.size() * 3];
 
-        for (int i = 0; i < this->points.size(); i++)
+        for (size_t i = 0; i < this->points.size(); i++)
         {
             vertices[i * 3] = this->points[i].x;
             vertices[i * 3 + 1] = this->points[i].y;

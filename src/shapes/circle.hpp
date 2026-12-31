@@ -10,6 +10,7 @@
 #include <utils/math.h>
 
 #include <math.h>
+#include <algorithm>
 
 /**
  * @brief A class that represents a circle.
@@ -20,7 +21,7 @@ class Circle
 private:
     GLint sides;
     GLint num_of_vertices;
-    GLfloat *vertices;
+    Vertices3D vertices;
 
     Vec3D<GLfloat> position;
     GLfloat radius;
@@ -41,7 +42,7 @@ public:
     {
         this->position = position;
         this->radius = radius;
-        this->sides = sides;
+        this->sides = std::max(sides, 3);
         this->num_of_vertices = this->sides + 2;
         this->update_vertices();
     }
@@ -107,13 +108,14 @@ public:
     }
 
     /**
-     * @brief Gets the vertices of the circle.
+     * @brief Gets the vertices of the circle. The first one is the center.
      *
-     * @return The vertices of the circle.
+     * @return The x, y and z of each vertex. They are valid until the circle changes.
      */
-    GLfloat get_vertices()
+    const GLfloat *get_vertices()
     {
-        return *this->vertices;
+        // A Vec3D is just three numbers, so an array of them is an array of numbers too
+        return &this->vertices.as_vec3d_arr()->x;
     }
 
     /**
@@ -163,7 +165,7 @@ public:
      */
     void set_sides(GLint sides)
     {
-        this->sides = sides;
+        this->sides = std::max(sides, 3);
         this->num_of_vertices = this->sides + 2;
         this->update_vertices();
     }
@@ -195,16 +197,17 @@ public:
      */
     void update_vertices()
     {
-        Vertices3D *vertices = new Vertices3D(this->num_of_vertices, this->position);
+        // The first vertex is the center, and the last one is the same as the second one
+        // so that the circle is closed
+        this->vertices = Vertices3D(this->num_of_vertices, this->position);
         for (int i = 1; i < this->num_of_vertices; i++)
         {
             Vertex3D vertex = Vertex3D(
-                this->position.x + (this->radius * cos(i * M_PI_2 / this->sides)),
-                this->position.y + (this->radius * sin(i * M_PI_2 / this->sides)),
+                this->position.x + (this->radius * cos(i * 2 * M_PI / this->sides)),
+                this->position.y + (this->radius * sin(i * 2 * M_PI / this->sides)),
                 this->position.z);
-            vertices->set(i, vertex);
+            this->vertices.set(i, vertex);
         }
-        this->vertices = vertices->as_glfloat_arr();
     }
 
     /**
@@ -213,19 +216,19 @@ public:
     void draw()
     {
         glEnableClientState(GL_VERTEX_ARRAY);
-        glVertexPointer(3, GL_FLOAT, 0, this->vertices);
-
-        // Draw the circle outline
-        if (this->outline_width > 0)
-        {
-            glColor3f(this->outline_color.r, this->outline_color.g, this->outline_color.b);
-            glLineWidth(this->outline_width);
-            glDrawArrays(GL_LINE_LOOP, 0, this->num_of_vertices);
-        }
+        glVertexPointer(3, GL_FLOAT, 0, this->get_vertices());
 
         // Draw the circle fill
-        glColor3f(this->fill_color.r, this->fill_color.g, this->fill_color.b);
+        glColor3ub(this->fill_color.r, this->fill_color.g, this->fill_color.b);
         glDrawArrays(GL_TRIANGLE_FAN, 0, this->num_of_vertices);
+
+        // Draw the circle outline on top, without going through the center
+        if (this->outline_width > 0)
+        {
+            glColor3ub(this->outline_color.r, this->outline_color.g, this->outline_color.b);
+            glLineWidth(this->outline_width);
+            glDrawArrays(GL_LINE_LOOP, 1, this->sides);
+        }
         glDisableClientState(GL_VERTEX_ARRAY);
     }
 };

@@ -21,12 +21,13 @@ public:
         Window *window = new Window(WINDOW_WIDTH, WINDOW_HEIGHT, WINDOW_TITLE);
         if (!window->init())
         {
+            delete window;
             return -1;
         }
         window->set_framerate(60);
         window->set_position(500, 200);
 
-        // Create a new circle
+        // Create a new line
         Vec3D<GLfloat> start_position = Vec3D<GLfloat>(100, 400, 0);
         AngledLine *line = new AngledLine(start_position, 100.0, -30.0, 2.0f);
 
@@ -45,6 +46,8 @@ public:
 
         // Close the window
         window->close();
+        delete line;
+        delete window;
         return 0;
     }
 };

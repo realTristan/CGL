@@ -15,19 +15,24 @@ public:
      */
     static bool pressed(GLFWwindow *window, int key)
     {
-        return glfwGetKey(window, key) == GLFW_PRESS;
+        return get_glfw(window, key) == GLFW_PRESS;
     }
 
     /**
-     * @brief Returns true if the specified key is released.
+     * @brief Gets the state of the specified key or mouse button.
      *
      * @param window The GLFW window.
      * @param key The key to check.
-     * @return true if the specified key is released.
+     * @return GLFW_PRESS or GLFW_RELEASE.
      */
     static int get_glfw(GLFWwindow *window, int key = -1)
     {
-        return glfwGetKey(window, key);
+        // The mouse buttons come before the first key, and GLFW has another function for them
+        if (key >= 0 && key <= GLFW_MOUSE_BUTTON_LAST)
+        {
+            return glfwGetMouseButton(window, key);
+        }
+        return key < SPACE ? GLFW_RELEASE : glfwGetKey(window, key);
     }
 
     /**
@@ -39,7 +44,7 @@ public:
      */
     static bool released(GLFWwindow *window, int key)
     {
-        return glfwGetKey(window, key) == GLFW_RELEASE;
+        return get_glfw(window, key) == GLFW_RELEASE;
     }
 
     /**
@@ -51,7 +56,8 @@ public:
      */
     static bool down(GLFWwindow *window, int key)
     {
-        return glfwGetKey(window, key) == GLFW_REPEAT;
+        // GLFW only reports GLFW_REPEAT to key callbacks, a held key is GLFW_PRESS here
+        return get_glfw(window, key) == GLFW_PRESS;
     }
 
     // Key shortcuts

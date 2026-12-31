@@ -21,6 +21,7 @@ public:
         Window *window = new Window(WINDOW_WIDTH, WINDOW_HEIGHT, WINDOW_TITLE);
         if (!window->init())
         {
+            delete window;
             return -1;
         }
         window->set_framerate(60);
@@ -48,6 +49,8 @@ public:
 
         // Close the window
         window->close();
+        delete circle;
+        delete window;
         return 0;
     }
 };

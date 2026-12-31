@@ -15,14 +15,16 @@ public:
     {
         // Initialize the window settings
         WindowSettings settings = {
-            800,
-            600,
+            WINDOW_WIDTH,
+            WINDOW_HEIGHT,
             "Testing Window Context"};
 
         // Open a new window context
         // WindowSettings settings, void (*func)(Window *window))
         Window::open_context(settings, [](Window *window)
                              {
+            window->set_framerate(60);
+
             // Create a new circle
             Vec3D<GLfloat> position = Vec3D<GLfloat>(WINDOW_WIDTH / 2, WINDOW_HEIGHT / 2, 0);
             Circle *circle = new Circle(position, 120, 128);
@@ -36,8 +38,9 @@ public:
                 circle->draw();
                 
                 window->display();
+            }
 
-            } });
+            delete circle; });
     }
 };
 
