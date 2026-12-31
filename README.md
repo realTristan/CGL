@@ -3,7 +3,7 @@
 ![image](https://github.com/realTristan/CGL/assets/75189508/f932e185-caa2-4ff6-bdfd-a1d29ff334d6)
 
 ### Lines of Code
-`1237`
+`1885`
 
 # Build
 CGL is only headers, so to use it put `src` in your include path and link to GLFW and OpenGL.
@@ -21,7 +21,9 @@ If GLFW 3.3 or newer isn't installed, then CMake downloads and builds GLFW 3.4.
 - **macOS**: `xcode-select --install`
 - **Linux**: `sudo apt install g++ cmake libgl-dev libglfw3-dev`. Without `libglfw3-dev`, GLFW needs `xorg-dev` to build.
 
-To run another demo, use `./out/cgl-demo circle`. They are `context` (default), `circle`, `positioned-line` and `angled-line`.
+To run another demo, use `./out/cgl-demo circle`. They are `context` (default), `circle`, `rect`, `positioned-line`, `angled-line` and `breakout`.
+
+`breakout` is a small game that uses everything together. Move with the mouse or the arrow keys, and launch the ball with space or a click.
 
 `make` builds and runs it without CMake (`make DEMO=circle` for another demo). On Windows it uses the GLFW 3.3.8 files in this repository.
 
@@ -40,17 +42,41 @@ The drawing tests are skipped if there isn't a screen.
 Window::open_context({800, 600, "Example"}, [](Window *window) {
     window->set_framerate(60);
 
-    Circle circle(Vec3D<GLfloat>(400, 300, 0), 120, 128);
+    Circle circle(Vec3D<GLfloat>(400, 300, 0), 40, 128);
     circle.set_fill_color(RED);
+
+    Rect rect(Vec3D<GLfloat>(350, 100, 0), 100, 50);
+    rect.set_outline_color(BLUE);
+    rect.set_outline_width(5);
+    rect.set_filled(false);
 
     while (window->is_open())
     {
+        // Follow the mouse while the left button is held down
+        if (window->is_down(Keys::MOUSE_BUTTON_LEFT))
+        {
+            Vec2D<GLfloat> mouse = window->get_mouse();
+            circle.set_position(Vec3D<GLfloat>(mouse.x, mouse.y, 0));
+        }
+
+        if (window->was_pressed(Keys::SPACE))
+        {
+            circle.set_fill_color(Colors::random_color());
+        }
+
         window->clear(BLACK);
+        rect.draw();
         circle.draw();
         window->display();
     }
 });
 ```
+
+- (0, 0) is the bottom left, and one unit is one pixel.
+- `is_down` is true for as long as a key or mouse button is held, and `was_pressed` only for one frame. `get_scroll` is for the mouse wheel.
+- Multiply speeds by `window->get_delta_time()`, so that they are the same at any framerate.
+- The vertices are only created again after a shape has changed.
+- The last number of a color is its alpha: `Color(255, 0, 0, 128)` is half see-through.
 
 # Todo
 - [X] Circles, Filled, Line
@@ -58,7 +84,8 @@ Window::open_context({800, 600, "Example"}, [](Window *window) {
 - [X] Lines, Angled, Positioned
 - [X] Keys, Mouse Buttons, IsPressed
 - [X] Discrete Window Contexts
-- [ ] Rects, Filled, Line
+- [X] Rects, Filled, Line
+- [X] Mouse Position, Wheel, Transparent Colors
 - [ ] Polygons
 - [ ] Images
 - [ ] Text
