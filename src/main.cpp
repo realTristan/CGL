@@ -6,39 +6,59 @@
 #include <iostream>
 #include <string>
 
-// Run with the name of a test, e.g. "main circle". Without a name, the window context
-// test is started
+struct Demo
+{
+    std::string name;
+    int (*start)();
+};
+
+// The first one is started when there is no name given
+static const Demo DEMOS[] = {
+    {"context", TestingWindowContext::start},
+    {"circle", TestingCircle::start},
+    {"positioned-line", TestingPositionedLine::start},
+    {"angled-line", TestingAngledLine::start},
+};
+
+// Find a test by its name. Returns null if there is none
+static const Demo *find_demo(const std::string &name)
+{
+    for (const Demo &demo : DEMOS)
+    {
+        if (demo.name == name)
+        {
+            return &demo;
+        }
+    }
+
+    return nullptr;
+}
+
+static void print_unknown_demo(const std::string &name)
+{
+    std::cerr << "Unknown test: " << name << std::endl;
+    std::cerr << "The tests are:";
+
+    for (const Demo &demo : DEMOS)
+    {
+        std::cerr << " " << demo.name;
+    }
+
+    std::cerr << std::endl;
+}
+
+// Run with the name of a test, e.g. "main circle"
 int main(int argc, char **argv)
 {
-    std::string name = argc > 1 ? argv[1] : "context";
+    std::string name = argc > 1 ? argv[1] : DEMOS[0].name;
+    const Demo *demo = find_demo(name);
 
-    /////////////////
-    //    Tests    //
-    /////////////////
-
-    if (name == "context")
+    if (demo == nullptr)
     {
-        TestingWindowContext::start();
+        print_unknown_demo(name);
 
-        return 0;
+        return 1;
     }
 
-    if (name == "circle")
-    {
-        return TestingCircle::start();
-    }
-
-    if (name == "positioned-line")
-    {
-        return TestingPositionedLine::start();
-    }
-
-    if (name == "angled-line")
-    {
-        return TestingAngledLine::start();
-    }
-
-    std::cerr << "Unknown test: " << name << std::endl
-              << "The tests are: context circle positioned-line angled-line" << std::endl;
-    return 1;
+    return demo->start();
 }

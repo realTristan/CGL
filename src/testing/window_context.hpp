@@ -11,36 +11,27 @@
 class TestingWindowContext
 {
 public:
-    static void start()
+    static int start(void)
     {
-        // Initialize the window settings
         WindowSettings settings = {WINDOW_WIDTH, WINDOW_HEIGHT, "Testing Window Context"};
+        Window::open_context(settings, TestingWindowContext::draw);
 
-        // Open a new window context
-        // WindowSettings settings, void (*func)(Window *window))
-        Window::open_context(settings,
-                             [](Window *window)
-        {
-            window->set_framerate(60);
-
-            // Create a new circle
-            Vec3D<GLfloat> position = Vec3D<GLfloat>(WINDOW_WIDTH / 2, WINDOW_HEIGHT / 2, 0);
-            Circle *circle = new Circle(position, 120, 128);
-            circle->set_fill_color(RED);
-
-            // Loop until the user closes the window
-            while (window->is_open())
-            {
-                window->clear();
-
-                circle->draw();
-
-                window->display();
-            }
-
-            delete circle;
-        });
+        return 0;
     }
+
+private:
+    // This is called when the window is open. The window closes when it returns
+    static void draw(Window *window)
+    {
+        Vec3D<GLfloat> position = Vec3D<GLfloat>(WINDOW_WIDTH / 2.0f, WINDOW_HEIGHT / 2.0f, 0);
+        Circle circle(position, RADIUS, SIDES);
+        circle.set_fill_color(RED);
+
+        TestingUtils::draw_until_closed(window, &circle);
+    }
+
+    static constexpr GLfloat RADIUS = 120;
+    static constexpr GLint SIDES = 128;
 };
 
 #endif // TESTING_WINDOW_CONTEXT_HPP
