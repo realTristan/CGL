@@ -28,7 +28,8 @@ else()
     set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
     # X11 works on Wayland too, and building for both needs a lot more packages
     set(GLFW_BUILD_WAYLAND OFF CACHE BOOL "" FORCE)
-    FetchContent_Declare(glfw URL https://github.com/glfw/glfw/archive/refs/tags/3.4.tar.gz)
+    FetchContent_Declare(glfw URL https://github.com/glfw/glfw/archive/refs/tags/3.4.tar.gz
+        URL_HASH SHA256=c038d34200234d071fae9345bc455e4a8f2f544ab60150765d7704e08f3dac01)
     FetchContent_MakeAvailable(glfw)
 endif()
 
