@@ -15,7 +15,8 @@ public:
      * @param end_position The end position of the line.
      * @param width The width of the line.
      */
-    PositionedLine(Vec3D<GLfloat> start_position, Vec3D<GLfloat> end_position, GLfloat width = 1) : Line(start_position, width)
+    PositionedLine(Vec3D<GLfloat> start_position, Vec3D<GLfloat> end_position, GLfloat width = 1)
+        : Line(start_position, width)
     {
         this->set_end_position(end_position);
     }

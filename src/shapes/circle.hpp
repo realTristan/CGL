@@ -200,12 +200,12 @@ public:
         // The first vertex is the center, and the last one is the same as the second one
         // so that the circle is closed
         this->vertices = Vertices3D(this->num_of_vertices, this->position);
+
         for (int i = 1; i < this->num_of_vertices; i++)
         {
-            Vertex3D vertex = Vertex3D(
-                this->position.x + (this->radius * cos(i * 2 * M_PI / this->sides)),
-                this->position.y + (this->radius * sin(i * 2 * M_PI / this->sides)),
-                this->position.z);
+            Vertex3D vertex = Vertex3D(this->position.x + (this->radius * cos(i * 2 * M_PI / this->sides)),
+                                       this->position.y + (this->radius * sin(i * 2 * M_PI / this->sides)),
+                                       this->position.z);
             this->vertices.set(i, vertex);
         }
     }
@@ -229,6 +229,7 @@ public:
             glLineWidth(this->outline_width);
             glDrawArrays(GL_LINE_LOOP, 1, this->sides);
         }
+
         glDisableClientState(GL_VERTEX_ARRAY);
     }
 };

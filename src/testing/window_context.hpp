@@ -14,15 +14,13 @@ public:
     static void start()
     {
         // Initialize the window settings
-        WindowSettings settings = {
-            WINDOW_WIDTH,
-            WINDOW_HEIGHT,
-            "Testing Window Context"};
+        WindowSettings settings = {WINDOW_WIDTH, WINDOW_HEIGHT, "Testing Window Context"};
 
         // Open a new window context
         // WindowSettings settings, void (*func)(Window *window))
-        Window::open_context(settings, [](Window *window)
-                             {
+        Window::open_context(settings,
+                             [](Window *window)
+        {
             window->set_framerate(60);
 
             // Create a new circle
@@ -36,11 +34,12 @@ public:
                 window->clear();
 
                 circle->draw();
-                
+
                 window->display();
             }
 
-            delete circle; });
+            delete circle;
+        });
     }
 };
 

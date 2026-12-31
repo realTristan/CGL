@@ -15,11 +15,11 @@
 
 static int failures = 0;
 
-#define CHECK(condition)                                                              \
-    if (!(condition))                                                                 \
-    {                                                                                 \
-        failures++;                                                                   \
-        std::cerr << "FAILED " << __FILE__ << ":" << __LINE__ << ": " #condition "\n"; \
+#define CHECK(condition)                                                                                     \
+    if (!(condition))                                                                                        \
+    {                                                                                                        \
+        failures++;                                                                                          \
+        std::cerr << "FAILED " << __FILE__ << ":" << __LINE__ << ": " #condition "\n";                       \
     }
 
 static bool near(double a, double b, double tolerance = 0.001)
@@ -40,6 +40,7 @@ static void test_circle()
     const GLfloat *vertices = circle.get_vertices();
     CHECK(circle.get_num_of_vertices() == 6);
     CHECK(near(vertices[0], 100) && near(vertices[1], 50));
+
     for (int i = 1; i < 6; i++)
     {
         CHECK(near(hypot(vertices[i * 3] - 100, vertices[i * 3 + 1] - 50), 10));
@@ -74,6 +75,7 @@ static void test_lines()
     PositionedLine vertical(Vec3D<GLfloat>(50, 50, 0), Vec3D<GLfloat>(50, 90, 0), 2.5);
     std::vector<GLfloat> vertices = vertical.get_vertices();
     CHECK(vertices.size() == 3 * 2 * 3);
+
     for (size_t i = 0; i < vertices.size(); i += 6)
     {
         CHECK(near(vertices[i], 50 + i / 6) && near(vertices[i + 3], 50 + i / 6));
@@ -86,6 +88,7 @@ static bool pixel_is(int x, int y, Color color)
 {
     GLubyte pixel[4];
     glReadPixels(x, y, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+
     return abs(pixel[0] - color.r) <= 1 && abs(pixel[1] - color.g) <= 1 && abs(pixel[2] - color.b) <= 1;
 }
 
@@ -94,13 +97,17 @@ static void test_drawing()
     if (!glfwInit())
     {
         std::cout << "There is no screen, skipping the drawing tests" << std::endl;
+
         return;
     }
+
     glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
     Window window(200, 200, "Test"), second(100, 100, "Second");
+
     if (!window.init())
     {
         std::cout << "A window can't be opened, skipping the drawing tests" << std::endl;
+
         return;
     }
 
@@ -132,15 +139,18 @@ static void test_drawing()
         CHECK(!Keys::down(window.get_glfw_window(), key));
         CHECK(Keys::released(window.get_glfw_window(), key));
     }
+
     CHECK(glfwGetError(NULL) == GLFW_NO_ERROR);
 
     // The framerate is in frames per second, and not in screen refreshes
     window.set_framerate(50);
     double start = glfwGetTime();
+
     for (int i = 0; i < 25; i++)
     {
         window.display();
     }
+
     double time = glfwGetTime() - start;
     CHECK(time > 0.4 && time < 1.0);
 
@@ -162,5 +172,6 @@ int main()
     test_drawing();
 
     std::cout << (failures == 0 ? "All tests passed" : "Some tests failed") << std::endl;
+
     return failures == 0 ? 0 : 1;
 }

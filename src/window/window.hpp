@@ -72,6 +72,7 @@ private:
         // Don't bother with less than a millisecond, since sleeping isn't that precise
         double now = glfwGetTime();
         double remaining = this->next_frame - now;
+
         if (remaining > 0.001)
         {
             std::this_thread::sleep_for(std::chrono::duration<double>(remaining));
@@ -109,11 +110,13 @@ public:
         {
             return;
         }
+
         glfwDestroyWindow(this->window);
         this->window = nullptr;
 
         // Terminating GLFW closes every window, so wait until this was the last one
         open_windows--;
+
         if (open_windows == 0)
         {
             glfwTerminate();
@@ -134,14 +137,17 @@ public:
 
         // Create a new window
         this->window = glfwCreateWindow(this->width, this->height, this->title, NULL, NULL);
+
         if (!this->window)
         {
             if (open_windows == 0)
             {
                 glfwTerminate();
             }
+
             return 0;
         }
+
         open_windows++;
 
         // Make the window's context current
@@ -150,13 +156,16 @@ public:
 
         // Keep the projection correct when the window is resized
         glfwSetWindowUserPointer(this->window, this);
-        glfwSetFramebufferSizeCallback(this->window, [](GLFWwindow *glfw_window, int, int)
-                                       {
+        glfwSetFramebufferSizeCallback(this->window,
+                                       [](GLFWwindow *glfw_window, int, int)
+        {
             glfwMakeContextCurrent(glfw_window);
-            static_cast<Window *>(glfwGetWindowUserPointer(glfw_window))->update_projection(); });
+            static_cast<Window *>(glfwGetWindowUserPointer(glfw_window))->update_projection();
+        });
 
         // Print opengl version
         std::cout << "Running OpenGL " << glGetString(GL_VERSION) << std::endl;
+
         return 1;
     }
 
@@ -172,9 +181,11 @@ public:
     {
         // initialize a new window
         Window *window = new Window(settings);
+
         if (!window->init())
         {
             delete window;
+
             return;
         }
 
@@ -236,6 +247,7 @@ public:
         {
             this->frame_time = 0.0;
             glfwSwapInterval(0);
+
             return;
         }
 
@@ -378,6 +390,7 @@ public:
     {
         int x, y;
         glfwGetWindowPos(this->window, &x, &y);
+
         return new Vec2D<int>(x, y);
     }
 
@@ -390,6 +403,7 @@ public:
     {
         double x, y;
         glfwGetCursorPos(this->window, &x, &y);
+
         return new Vec2D<double>(x, y);
     }
 };

@@ -32,6 +32,7 @@ public:
         {
             return glfwGetMouseButton(window, key);
         }
+
         return key < SPACE ? GLFW_RELEASE : glfwGetKey(window, key);
     }
 

@@ -19,10 +19,12 @@ public:
     {
         this->points = std::vector<Vertex3D>();
     }
+
     Vertices3D(int n)
     {
         this->points = std::vector<Vertex3D>(n);
     }
+
     Vertices3D(int n, Vertex3D v)
     {
         this->points = std::vector<Vertex3D>(n, v);

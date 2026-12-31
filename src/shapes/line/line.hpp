@@ -116,6 +116,7 @@ public:
                      fabs(this->end_position.x - this->start_position.x);
 
         std::vector<GLfloat> vertices;
+
         for (int i = 0; i < this->width; i++)
         {
             GLfloat x_offset = steep ? i : 0;
@@ -127,6 +128,7 @@ public:
             vertices.push_back(this->end_position.y + y_offset);
             vertices.push_back(this->end_position.z);
         }
+
         return vertices;
     }
 

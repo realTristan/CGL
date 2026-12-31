@@ -26,7 +26,8 @@ public:
      * @param angle The angle of the line.
      * @param width The width of the line.
      */
-    AngledLine(Vec3D<GLfloat> start_position, GLfloat length, GLfloat angle, GLfloat width = 1) : Line(start_position, width)
+    AngledLine(Vec3D<GLfloat> start_position, GLfloat length, GLfloat angle, GLfloat width = 1)
+        : Line(start_position, width)
     {
         this->angle = angle * (M_PI / 180);
         this->length = length;
@@ -43,6 +44,7 @@ public:
         Vec3D<GLfloat> start = this->get_start_position();
         GLfloat x = start.x + this->length * cos(this->angle);
         GLfloat y = start.y + this->length * sin(this->angle);
+
         return Vec3D<GLfloat>(x, y, start.z);
     }
 

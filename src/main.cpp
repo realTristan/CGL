@@ -19,16 +19,20 @@ int main(int argc, char **argv)
     if (name == "context")
     {
         TestingWindowContext::start();
+
         return 0;
     }
+
     if (name == "circle")
     {
         return TestingCircle::start();
     }
+
     if (name == "positioned-line")
     {
         return TestingPositionedLine::start();
     }
+
     if (name == "angled-line")
     {
         return TestingAngledLine::start();

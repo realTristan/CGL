@@ -19,11 +19,14 @@ public:
     {
         // Create a new window
         Window *window = new Window(WINDOW_WIDTH, WINDOW_HEIGHT, WINDOW_TITLE);
+
         if (!window->init())
         {
             delete window;
+
             return -1;
         }
+
         window->set_framerate(60);
         window->set_position(500, 200);
 
@@ -49,6 +52,7 @@ public:
         window->close();
         delete line;
         delete window;
+
         return 0;
     }
 };
