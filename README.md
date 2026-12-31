@@ -3,7 +3,54 @@
 ![image](https://github.com/realTristan/CGL/assets/75189508/f932e185-caa2-4ff6-bdfd-a1d29ff334d6)
 
 ### Lines of Code
-`1053`
+`1972`
+
+# Build
+CGL is only headers, so to use it put `src` in your include path and link to GLFW and OpenGL.
+
+You need a C++20 compiler and [CMake](https://cmake.org/download/) to run the demos. These work on Windows, macOS and Linux:
+
+```
+cmake -B out
+cmake --build out --config Release --target run
+```
+
+If GLFW 3.3 isn't installed, then CMake downloads and builds it.
+
+- **Windows**: Visual Studio 2022 or MinGW. For MinGW, add `-G "MinGW Makefiles"` to the first command.
+- **macOS**: `xcode-select --install`
+- **Linux**: `sudo apt install g++ cmake libgl-dev libglfw3-dev`. Without `libglfw3-dev`, GLFW needs `xorg-dev` to build.
+
+To run another demo, use `./out/cgl-demo circle`. They are `context` (default), `circle`, `positioned-line` and `angled-line`.
+
+`make` builds and runs it without CMake (`make DEMO=circle` for another demo). On Windows it uses the GLFW files in this repository.
+
+# Tests
+`make test`, or with CMake:
+
+```
+cmake --build out --config Release
+ctest --test-dir out -C Release
+```
+
+The drawing tests are skipped if there isn't a screen.
+
+# Example
+```cpp
+Window::open_context({800, 600, "Example"}, [](Window *window) {
+    window->set_framerate(60);
+
+    Circle circle(Vec3D<GLfloat>(400, 300, 0), 120, 128);
+    circle.set_fill_color(RED);
+
+    while (window->is_open())
+    {
+        window->clear(BLACK);
+        circle.draw();
+        window->display();
+    }
+});
+```
 
 # Todo
 - [X] Circles, Filled, Line
