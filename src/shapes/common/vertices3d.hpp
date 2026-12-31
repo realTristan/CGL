@@ -56,7 +56,10 @@ public:
      */
     void set(int i, Vertex3D v)
     {
-        this->points[i] = v;
+        if (i >= 0 && i < (int)this->points.size())
+        {
+            this->points[i] = v;
+        }
     }
 
     /**

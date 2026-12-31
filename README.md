@@ -3,7 +3,7 @@
 ![image](https://github.com/realTristan/CGL/assets/75189508/f932e185-caa2-4ff6-bdfd-a1d29ff334d6)
 
 ### Lines of Code
-`1972`
+`1169`
 
 # Build
 CGL is only headers, so to use it put `src` in your include path and link to GLFW and OpenGL.
@@ -15,7 +15,7 @@ cmake -B out
 cmake --build out --config Release --target run
 ```
 
-If GLFW 3.3 isn't installed, then CMake downloads and builds it.
+If GLFW 3.3 or newer isn't installed, then CMake downloads and builds GLFW 3.4.
 
 - **Windows**: Visual Studio 2022 or MinGW. For MinGW, add `-G "MinGW Makefiles"` to the first command.
 - **macOS**: `xcode-select --install`
@@ -23,7 +23,7 @@ If GLFW 3.3 isn't installed, then CMake downloads and builds it.
 
 To run another demo, use `./out/cgl-demo circle`. They are `context` (default), `circle`, `positioned-line` and `angled-line`.
 
-`make` builds and runs it without CMake (`make DEMO=circle` for another demo). On Windows it uses the GLFW files in this repository.
+`make` builds and runs it without CMake (`make DEMO=circle` for another demo). On Windows it uses the GLFW 3.3.8 files in this repository.
 
 # Tests
 `make test`, or with CMake:
