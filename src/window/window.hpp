@@ -45,11 +45,31 @@ private:
 
     Input input;
 
-    // The title that was set last. A copy, since the caller can delete theirs
+    // A copy of the title, since the caller can delete theirs
     std::string title_copy;
 
     // GLFW is shared by all of the windows
     inline static int open_windows = 0;
+
+    /**
+     * @brief Sets the title that get_title returns.
+     */
+    void remember_title(const char *title)
+    {
+        this->title_copy = title;
+        this->title = this->title_copy.c_str();
+    }
+
+    /**
+     * @brief Makes everything draw in this window from now on, in case there are other ones.
+     */
+    void make_current()
+    {
+        if (glfwGetCurrentContext() != this->window)
+        {
+            glfwMakeContextCurrent(this->window);
+        }
+    }
 
     /**
      * @brief Makes one unit the size of one pixel, with (0, 0) at the bottom left.
@@ -188,8 +208,12 @@ private:
 
     static void on_resize(GLFWwindow *glfw_window, int, int)
     {
-        glfwMakeContextCurrent(glfw_window);
-        Window::from_glfw(glfw_window)->update_projection();
+        // Another window might be in the middle of its frame
+        GLFWwindow *previous = glfwGetCurrentContext();
+        Window *window = Window::from_glfw(glfw_window);
+        window->make_current();
+        window->update_projection();
+        glfwMakeContextCurrent(previous);
     }
 
     static void on_key(GLFWwindow *glfw_window, int key, int, int action, int)
@@ -216,7 +240,7 @@ public:
     {
         this->width = width;
         this->height = height;
-        this->title = title;
+        this->remember_title(title);
     }
 
     Window(WindowSettings settings) : Window(settings.width, settings.height, settings.title)
@@ -305,14 +329,16 @@ public:
      */
     bool is_open()
     {
-        return !glfwWindowShouldClose(this->window);
+        return this->window != nullptr && !glfwWindowShouldClose(this->window);
     }
 
     /**
-     * @brief Clears the color buffer.
+     * @brief Clears the color buffer. Call this at the start of a frame, since everything is
+     * drawn in the window that was cleared last.
      */
     void clear()
     {
+        this->make_current();
         glClear(GL_COLOR_BUFFER_BIT);
     }
 
@@ -323,6 +349,7 @@ public:
      */
     void clear(Color color)
     {
+        this->make_current();
         glClearColor(color.r / MAX_COLOR, color.g / MAX_COLOR, color.b / MAX_COLOR, color.a / MAX_COLOR);
         this->clear();
     }
@@ -404,6 +431,8 @@ public:
      */
     void set_framerate(int framerate)
     {
+        this->make_current();
+
         if (framerate <= 0)
         {
             this->frame_time = 0.0;
@@ -425,8 +454,7 @@ public:
      */
     void set_title(const char *title)
     {
-        this->title_copy = title;
-        this->title = this->title_copy.c_str();
+        this->remember_title(title);
         glfwSetWindowTitle(this->window, this->title);
     }
 
