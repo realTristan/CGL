@@ -313,6 +313,14 @@ private:
         Vec2D<GLfloat> position = this->get_ball_position();
         Vec2D<GLfloat> offset = position - brick.get_closest_point(position);
 
+        // After a slow frame the center can already be inside of the brick, so go back
+        if (offset.x == 0 && offset.y == 0)
+        {
+            this->velocity *= -1;
+
+            return;
+        }
+
         if (fabs(offset.x) > fabs(offset.y))
         {
             this->velocity.x = copysign(this->velocity.x, offset.x);
