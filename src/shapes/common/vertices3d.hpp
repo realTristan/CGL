@@ -108,4 +108,4 @@ public:
     }
 };
 
-#endif // SHAPES_VERTICES_HPP
+#endif // SHAPES_VERTICES3D_HPP

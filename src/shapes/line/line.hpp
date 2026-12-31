@@ -21,11 +21,45 @@ private:
     Color color = WHITE;
     GLfloat width = 1;
 
+    // The vertices are only created again after something has changed
+    std::vector<GLfloat> vertices;
+    bool is_outdated = true;
+
     static void add_vertex(std::vector<GLfloat> *vertices, Vec3D<GLfloat> vertex)
     {
         vertices->push_back(vertex.x);
         vertices->push_back(vertex.y);
         vertices->push_back(vertex.z);
+    }
+
+    /**
+     * @brief Creates the vertices that the line is drawn with. A thick line is made of
+     * several thin ones, next to each other.
+     */
+    std::vector<GLfloat> create_vertices()
+    {
+        // Thicken steep lines sideways and flat lines upwards
+        Vec3D<GLfloat> size = this->end_position - this->start_position;
+        bool is_steep = fabs(size.y) > fabs(size.x);
+        std::vector<GLfloat> vertices;
+
+        for (int i = 0; i < this->width; i++)
+        {
+            Vec3D<GLfloat> offset = is_steep ? Vec3D<GLfloat>(i, 0, 0) : Vec3D<GLfloat>(0, i, 0);
+            Line::add_vertex(&vertices, this->start_position + offset);
+            Line::add_vertex(&vertices, this->end_position + offset);
+        }
+
+        return vertices;
+    }
+
+    void update_vertices()
+    {
+        if (this->is_outdated)
+        {
+            this->vertices = this->create_vertices();
+            this->is_outdated = false;
+        }
     }
 
 public:
@@ -55,11 +89,29 @@ public:
     }
 
     /**
+     * @brief Gets the color of the line.
+     *
+     * @return The color of the line.
+     */
+    Color get_color()
+    {
+        return this->color;
+    }
+
+    /**
+     * @brief Gets the width of the line.
+     *
+     * @return The width of the line.
+     */
+    GLfloat get_width()
+    {
+        return this->width;
+    }
+
+    /**
      * @brief Sets the color of the line.
      *
      * @param color The color of the line.
-     *
-     * @return The color of the line.
      */
     void set_color(Color color)
     {
@@ -70,24 +122,22 @@ public:
      * @brief Sets the width of the line.
      *
      * @param width The width of the line.
-     *
-     * @return The width of the line.
      */
     void set_width(GLfloat width)
     {
         this->width = width;
+        this->is_outdated = true;
     }
 
     /**
      * @brief Sets the start position of the line.
      *
      * @param start_position The start position of the line.
-     *
-     * @return The start position of the line.
      */
     void set_start_position(Vec3D<GLfloat> start_position)
     {
         this->start_position = start_position;
+        this->is_outdated = true;
     }
 
     /**
@@ -104,12 +154,11 @@ public:
      * @brief Sets the end position of the line.
      *
      * @param end_position The end position of the line.
-     *
-     * @return The end position of the line.
      */
     void set_end_position(Vec3D<GLfloat> end_position)
     {
         this->end_position = end_position;
+        this->is_outdated = true;
     }
 
     /**
@@ -120,31 +169,20 @@ public:
      */
     std::vector<GLfloat> get_vertices()
     {
-        // Thicken steep lines sideways and flat lines upwards
-        Vec3D<GLfloat> size = this->end_position - this->start_position;
-        bool is_steep = fabs(size.y) > fabs(size.x);
-        std::vector<GLfloat> vertices;
+        this->update_vertices();
 
-        for (int i = 0; i < this->width; i++)
-        {
-            Vec3D<GLfloat> offset = is_steep ? Vec3D<GLfloat>(i, 0, 0) : Vec3D<GLfloat>(0, i, 0);
-            Line::add_vertex(&vertices, this->start_position + offset);
-            Line::add_vertex(&vertices, this->end_position + offset);
-        }
-
-        return vertices;
+        return this->vertices;
     }
 
     /**
      * @brief Draws the line.
-     *
      */
     void draw()
     {
-        std::vector<GLfloat> vertices = this->get_vertices();
-        int num_of_vertices = vertices.size() / Drawing::NUMBERS_PER_VERTEX;
+        this->update_vertices();
+        int num_of_vertices = this->vertices.size() / Drawing::NUMBERS_PER_VERTEX;
 
-        Drawing::begin_vertices(vertices.data());
+        Drawing::begin_vertices(this->vertices.data());
         Drawing::set_color(this->color);
         glLineWidth(1);
         glDrawArrays(GL_LINES, 0, num_of_vertices);

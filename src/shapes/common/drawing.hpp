@@ -19,7 +19,7 @@ public:
      */
     static void set_color(Color color)
     {
-        glColor3ub(color.r, color.g, color.b);
+        glColor4ub(color.r, color.g, color.b, color.a);
     }
 
     /**

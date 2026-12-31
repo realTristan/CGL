@@ -23,20 +23,22 @@ public:
     int r;
     int g;
     int b;
-    int a = 255;
+    int a; // 0 is transparent
 
     Color()
     {
         this->r = 0;
         this->g = 0;
         this->b = 0;
+        this->a = 255;
     }
 
-    Color(int r, int g, int b)
+    Color(int r, int g, int b, int a = 255)
     {
         this->r = r;
         this->g = g;
         this->b = b;
+        this->a = a;
     }
 };
 
