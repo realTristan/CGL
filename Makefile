@@ -15,7 +15,7 @@ endif
 # The test to run, e.g. "make DEMO=circle"
 DEMO ?=
 
-.PHONY: all compile link execute test
+.PHONY: all compile link execute test format lint
 
 all: compile link execute
 
@@ -31,3 +31,15 @@ execute:
 test:
 	$(CXX) -std=c++20 $(CXXFLAGS) $(GLFW_INCLUDE) -I"src" tests/test.cpp -o build/test $(LDLIBS)
 	./build/test
+
+# Every file that belongs to this project
+FILES = $(shell git ls-files --cached --others --exclude-standard "src/*.h" "src/*.hpp" "src/*.cpp" "tests/*.cpp")
+
+# Format everything, with the style in .clang-format
+format:
+	clang-format -i $(FILES)
+
+# Check the format, and look for missing curly brackets and common mistakes
+lint:
+	clang-format --dry-run -Werror $(FILES)
+	clang-tidy --quiet src/main.cpp tests/test.cpp -- -std=c++20 $(GLFW_INCLUDE) -I"src"
