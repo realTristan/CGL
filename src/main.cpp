@@ -1,6 +1,8 @@
+#include <testing/breakout.hpp>
 #include <testing/circle.hpp>
 #include <testing/line_angled.hpp>
 #include <testing/line_positioned.hpp>
+#include <testing/rect.hpp>
 #include <testing/window_context.hpp>
 
 #include <iostream>
@@ -16,8 +18,10 @@ struct Demo
 static const Demo DEMOS[] = {
     {"context", TestingWindowContext::start},
     {"circle", TestingCircle::start},
+    {"rect", TestingRect::start},
     {"positioned-line", TestingPositionedLine::start},
     {"angled-line", TestingAngledLine::start},
+    {"breakout", TestingBreakout::start},
 };
 
 // Find a test by its name. Returns null if there is none

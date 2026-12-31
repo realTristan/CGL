@@ -55,7 +55,8 @@ endfunction()
 add_cgl_executable(cgl-demo src/main.cpp)
 add_cgl_executable(cgl-test tests/test.cpp)
 
-add_custom_target(run COMMAND cgl-demo USES_TERMINAL)
+set(DEMO "" CACHE STRING "The demo that the run target starts")
+add_custom_target(run COMMAND cgl-demo ${DEMO} USES_TERMINAL)
 
 enable_testing()
 add_test(NAME cgl-test COMMAND cgl-test)
